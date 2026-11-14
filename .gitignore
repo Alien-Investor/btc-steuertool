@@ -47,3 +47,6 @@ keystore.properties
 
 # Guide-Screenshots (web/shot-guide.py), Ziel ist die Website
 web/guide-shots/
+
+# Vorgemerkte Querfunde (offene Schwächen) — nur lokal, diese Repo-Dateien sind öffentlich
+/QUERFUNDE.md
