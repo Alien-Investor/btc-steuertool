@@ -11,7 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 from collections import defaultdict
 
-from ..models import Transaction, TxType, TZ_DE
+from ..models import Transaction, TxType, TZ_DE, de_date
 from ..fx_rates import eur_rate_for_date
 from . import FileRef, warn, warn_fmt, read_rows, amount, LINE_KEY
 
@@ -144,7 +144,7 @@ def _merge_buy_rows(order_id: str, rows: list[dict], filename: str = "Swissquote
         total_cost_eur = total_cost
         total_fee_eur = total_fee
     else:
-        rate = eur_rate_for_date(date.date(), currency)
+        rate = eur_rate_for_date(de_date(date), currency)  # gleiche Regel wie Pocket/Sammelimport
         total_cost_eur = total_cost * rate
         total_fee_eur = total_fee * rate
 

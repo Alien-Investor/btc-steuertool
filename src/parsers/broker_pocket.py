@@ -37,7 +37,9 @@ def _to_eur(amount_: Decimal, price: Decimal, currency: str, date, filename: str
         raise ValueError(f"{LABEL} {filename} Zeile {line}: Währung der exchange-Zeile ist leer.")
     if currency == "EUR":
         return amount_, price
-    rate = eur_rate_for_date(date.date(), currency)
+    # deutscher Kalendertag wie Swissquote und Sammelimport (v1.7) — vorher das UTC-Datum,
+    # ein Kauf zwischen 0 und 1 bzw. 2 Uhr deutscher Zeit bekam den Kurs des Vortags
+    rate = eur_rate_for_date(de_date(date), currency)
     return amount_ * rate, price * rate
 
 

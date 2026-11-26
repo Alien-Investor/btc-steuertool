@@ -99,6 +99,22 @@ class FxRates(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.fx.eur_rate_for_date(date(last.year + 1, 1, 1), "USD")
 
+    def test_pocket_uses_german_calendar_day(self):
+        """v1.7: Pocket schlägt den Kurs nach dem deutschen Kalendertag nach wie Swissquote
+        und Sammelimport. 04.03.2024 23:30 UTC ist in Deutschland schon der 05.03."""
+        from src.parsers import broker_pocket
+        rate_utc_day = self.fx.eur_rate_for_date(date(2024, 3, 4), "CHF")
+        rate_de_day = self.fx.eur_rate_for_date(date(2024, 3, 5), "CHF")
+        self.assertNotEqual(rate_utc_day, rate_de_day)   # sonst prüft der Test nichts
+        head = "type,date,value.currency,value.amount,cost.currency,cost.amount,fee.currency,fee.amount,price.amount\n"
+        rows = ("deposit,2024-03-04T23:30:00.000Z,CHF,100.00,,,,,\n"
+                "exchange,2024-03-04T23:30:00.000Z,BTC,0.00200000,CHF,100.00,CHF,0,50000.00\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "Pocket_2024.csv"
+            f.write_text(head + rows, encoding="utf-8")
+            (buy,) = broker_pocket.parse(f)
+        self.assertEqual(buy.eur_amount, Decimal("100.00") * rate_de_day)
+
     def test_unknown_currency_fails_loudly(self):
         with self.assertRaises(RuntimeError):
             self.fx.eur_rate_for_date(date(2024, 1, 2), "GBP")

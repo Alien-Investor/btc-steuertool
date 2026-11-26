@@ -73,6 +73,7 @@ Datei und Zeile; `main._parse_file` setzt den Dateibezug nach.
 - **Kein Netzcode im Tool.** Quelle: `src/data/ecb_eur_daily.csv` (EZB-Referenzkurse USD/CHF
   je 1 EUR, wie veröffentlicht, seit 2010). Aktualisieren nur durch den Autor:
   `python tools/update_fx_rates.py` (hängt an, ändert nie vorhandene Zeilen).
+- Nachschlagen immer mit dem deutschen Kalendertag `de_date(date)`, nie `date.date()` (Pocket lag bis v1.7 auf dem UTC-Datum).
 - Wochenende/Feiertag → letzter veröffentlichter Kurs davor. Datum nach Tabellenende →
   `RuntimeError` mit Erklärung, nie stiller Altkurs.
 - Umrechnung `1/Referenzkurs`, 5 signifikante Stellen, `normalize()` — exakt die Werte der
@@ -155,11 +156,10 @@ Brücke nur `SaveFile` (Android-Speichern-Dialog), Weiche `DROID` in `web/index.
 GitHub, Download-Seite, Zap Store `@1.6` (Relay geprüft), Web, Website (DE/EN); 1.5 vom Server gelöscht. Gerätetest APK und Flatpak je 20/20 Reports byte-gleich zur CLI (großer Datensatz `gross/`).
 Trockenproben der Release-Sperre jetzt `bash ~/security-audit-skill/btc-steuertool-public/run-3/sperre/alle.sh` (datumsunabhängig, Version im Pfad).
 Tutorial-Video v1.6 `QhgFL80ktZI` (07.11.2026) ist auf `steuertool-guide.html` eingebettet, die Seite ist jetzt die schlanke Video-Seite (das „?“-Handbuch
-bleibt die einzige ausführliche Textquelle). Befunde aus den Faktenchecks zum Video (Handbuch-Wortlaut, Freigrenze ohne noKYC-Gewinne, Kopf und
-Summenzeile von `nokyc_intern`) liegen in `youtube-videos-automatik/btc-steuertool-guide/_befunde_handbuch.md`. Im Januar v1.7 mit den Kurstabellen
-bis 31.12. und dem Handbuch-Linktext „Video-Anleitung“ statt „Ausführliche Anleitung mit Bildern“. Schlanker Steuernachweis und gemeinsame
-Freigrenze in `nokyc_intern` sind seit 27.11.2026 fertig (CHANGELOG „v1.7 — in Arbeit“, Datum beim Release setzen). **Für v1.7 vorgemerkt (Nutzer 07.11.2026):** Pocket schlägt den EZB-Kurs nach dem UTC-Datum nach (`broker_pocket.py`, `date.date()`),
-Swissquote und Sammelimport nach dem deutschen Kalendertag — prüfen und angleichen (ändert Reports betroffener Nutzer, im CHANGELOG nennen).
+bleibt die einzige ausführliche Textquelle). Offene Befunde aus den Faktenchecks zum Video (Handbuch-Wortlaut DE/EN, README, Hinweisleiste,
+Website-Seiten) liegen in `youtube-videos-automatik/btc-steuertool-guide/_befunde_handbuch.md` — nächster Schritt: Handbuch-Durchgang in eigener
+Sitzung mit einem Faktencheck. Im Januar v1.7 mit den Kurstabellen bis 31.12. Schlanker Steuernachweis, gemeinsame Freigrenze in `nokyc_intern`
+und Pocket-Kurs nach deutschem Kalendertag sind seit 27.11.2026 fertig (CHANGELOG „v1.7 — in Arbeit“, Datum beim Release setzen).
 **Vorgemerkte Querfunde aus Schwester-Audits stehen NUR in der lokalen `QUERFUNDE.md` (gitignoriert).** Diese CLAUDE.md ist öffentlich (GitHub) — offene Schwächen des Release-Wegs gehören nie hierher.
 Diese Datei (22 KB) beim nächsten Mal unter den Richtwert bringen (Umbau mit Nutzer abgestimmt, Wortlaut beim Auslagern unverändert). Nächster Desktop-Neubau gemeinsam mit Alien Pass, Alien Notes und Sachwert-Tresor auf Electron 46 im Februar 2027, spätestens 2027-02-28
 (Electron 44 EOL 2027-03-02, vorläufig; Entscheidung Nutzer 09.11.2026, im Security-Monitor vorgemerkt).

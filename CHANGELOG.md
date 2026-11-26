@@ -17,6 +17,9 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
 - **„noKYC intern“ ehrlicher beschriftet:** „nicht ungefragt weitergeben“ statt „nicht an Steuerberater oder Finanzamt“, denn
   die Gewinne daraus gehören in die Erklärung. In einem Jahr nur mit noKYC-Vorgängen verweist der Kopf nicht mehr auf einen
   Steuerreport und Steuernachweis, die es für dieses Jahr nicht gibt.
+- **Pocket: Wechselkurs nach deutschem Kalendertag.** Käufe und Verkäufe in CHF oder USD rechnet die App mit dem EZB-Kurs des
+  deutschen Kalendertags um, wie bei Swissquote. Vorher galt das UTC-Datum: Ein Vorgang zwischen Mitternacht und 1 Uhr deutscher
+  Zeit (Sommerzeit: 2 Uhr) bekam den Kurs des Vortags. Betroffene Beträge ändern sich um den Kursunterschied zwischen beiden Tagen.
 - **Handbuch:** Steuerreport und Steuernachweis neu beschrieben, dazu was du von dir aus mitschicken musst und was nur auf
   Anforderung.
 
