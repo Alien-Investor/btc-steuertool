@@ -1,17 +1,37 @@
 ========================================================================
-  !! INTERN — NICHT FÜR FINANZAMT BESTIMMT !!
+  !! INTERN — NICHT UNGEFRAGT WEITERGEBEN !!
 
-  Diese Datei enthält noKYC-Käufe und -Verkäufe (Bisq / Robosats / P2P).
-  Sie dient ausschließlich der eigenen Buchführung.
-  NICHT an Steuerberater oder Finanzamt weitergeben.
+  Diese Datei enthält noKYC-Käufe und -Verkäufe (Bisq / Robosats / P2P)
+  für die eigene Buchführung. Sie gehört nicht in die Belegkette des
+  Steuernachweises. Steuerpflichtige Gewinne daraus gehören aber in die
+  Steuererklärung (Abschnitt STEUERERKLÄRUNG).
 
-  Für das Finanzamt:  steuerreport_2024.txt
-  Formaler Nachweis:  steuernachweis_2024.txt
+  Steuernachweis:     steuernachweis_2024.txt
+  Steuerreport:       steuerreport_2024.txt
 ========================================================================
+
+STEUERERKLÄRUNG 2024 — FREIGRENZE KYC UND noKYC ZUSAMMEN
+------------------------------------------------------------------------
+  Die Freigrenze gilt je Person für alle privaten Veräußerungsgeschäfte
+  des Jahres zusammen (§ 23 Abs. 3 Satz 5 EStG). Steuerreport und
+  Steuernachweis rechnen nur mit den KYC-Vorgängen; maßgeblich ist die
+  Summe unten.
+
+  Gewinn steuerpflichtig, KYC:                          0.00 EUR
+  Gewinn steuerpflichtig, noKYC:                       -0.16 EUR
+    davon aus Verkäufen:                                0.00 EUR
+    davon aus Gebühren in BTC:                         -0.16 EUR
+  ─────────────────────────────────────────────────────────────────
+  Gewinn steuerpflichtig gesamt (Bitcoin):             -0.16 EUR
+  Ergebnis ist ein Verlust: in der Anlage SO angeben, einschließlich des
+  noKYC-Anteils. Er wird mit Gewinnen aus privaten Veräußerungsgeschäften
+  des Vorjahres oder späterer Jahre verrechnet (§ 23 Abs. 3 Satz 8 EStG).
+  Weitere private Veräußerungsgeschäfte (z. B. Gold, andere Kryptowerte)
+  zählen für die Freigrenze mit.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   INTERNE ÜBERSICHT — noKYC (Bisq/Robosats/P2P)
-  Nicht für Finanzamt — nur für interne Kalkulation und Rückfragen
+  Nicht ungefragt weitergeben — eigene Kalkulation und Rückfragen
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
   Datum        Quelle          BTC-Menge     Kurs EUR/BTC       Gebühr       Einstand

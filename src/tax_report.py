@@ -346,8 +346,12 @@ class TaxReport:
 
         return "\n".join(lines)
 
-    def nokyc_report(self) -> str | None:
-        """Gibt den noKYC-Intern-Report zurück, oder None wenn keine noKYC-Daten vorhanden."""
+    def nokyc_report(self, official: bool = True) -> str | None:
+        """Gibt den noKYC-Intern-Report zurück, oder None wenn keine noKYC-Daten vorhanden.
+
+        `official=False`: Jahr allein mit noKYC-Vorgängen — es gibt dann keinen
+        Steuerreport und keinen Nachweis (report_years(official=True)), der Kopf
+        verweist nicht auf Dateien, die nicht entstehen."""
         if (not self.no_kyc_buys and not self.no_kyc_lots
                 and not self.no_kyc_transfers and not self.no_kyc_sells
                 and not self.no_kyc_fees and not self.no_kyc_gifts
@@ -356,15 +360,22 @@ class TaxReport:
         year_label = str(self.year) if self.year else "Gesamt"
         lines = []
         lines.append("=" * 72)
-        lines.append("  !! INTERN — NICHT FÜR FINANZAMT BESTIMMT !!")
+        lines.append("  !! INTERN — NICHT UNGEFRAGT WEITERGEBEN !!")
         lines.append("")
-        lines.append("  Diese Datei enthält noKYC-Käufe und -Verkäufe (Bisq / Robosats / P2P).")
-        lines.append("  Sie dient ausschließlich der eigenen Buchführung.")
-        lines.append("  NICHT an Steuerberater oder Finanzamt weitergeben.")
+        lines.append("  Diese Datei enthält noKYC-Käufe und -Verkäufe (Bisq / Robosats / P2P)")
+        lines.append("  für die eigene Buchführung. Sie gehört nicht in die Belegkette des")
+        combined = self._combined_tax_section()
+        lines.append("  Steuernachweises. Steuerpflichtige Gewinne daraus gehören aber in die")
+        lines.append("  Steuererklärung" + (" (Abschnitt STEUERERKLÄRUNG)." if combined else "."))
         lines.append("")
-        lines.append(f"  Für das Finanzamt:  steuerreport_{year_label}.txt")
-        lines.append(f"  Formaler Nachweis:  steuernachweis_{year_label}.txt")
+        if official:
+            lines.append(f"  Steuernachweis:     steuernachweis_{year_label}.txt")
+            lines.append(f"  Steuerreport:       steuerreport_{year_label}.txt")
+        else:
+            lines.append(f"  Für {year_label} gibt es keinen Steuernachweis und keinen Steuerreport:")
+            lines.append("  im Jahr liegen nur noKYC-Vorgänge.")
         lines.append("=" * 72)
+        lines.extend(combined)
         # Warnungen, die noKYC-Vorgänge betreffen: stehen bewusst NUR hier,
         # nicht im Steuerreport und nicht im Nachweis.
         if self.internal_warnings:
@@ -377,6 +388,65 @@ class TaxReport:
             lines.append("")
         lines.extend(self._no_kyc_section())
         return "\n".join(lines)
+
+    def _combined_tax_section(self) -> list[str]:
+        """Freigrenze über KYC und noKYC zusammen (§ 23 Abs. 3 Satz 5 EStG).
+
+        Steuerreport und Nachweis rechnen nur mit KYC-Vorgängen. Ein Hinweis dort,
+        sobald noKYC-Gewinne existieren, verriete sie (Ein-Weg-Indikator, vgl.
+        main._generate_report). Die gemeinsame Rechnung steht deshalb nur hier.
+        """
+        if not self.year or not (self.no_kyc_sells or self.no_kyc_fees):
+            return []
+        fg = _freigrenze(self.year)
+
+        def taxable(results) -> Decimal:
+            return sum((sr.total_gain_taxable for sr in results), Decimal("0"))
+
+        kyc = taxable(self.sells) + taxable(self.fees)
+        nk_sells = taxable(self.no_kyc_sells)
+        nk_fees = taxable(self.no_kyc_fees)
+        total = kyc + nk_sells + nk_fees
+        lines = [
+            "",
+            f"STEUERERKLÄRUNG {self.year} — FREIGRENZE KYC UND noKYC ZUSAMMEN",
+            "-" * 72,
+            "  Die Freigrenze gilt je Person für alle privaten Veräußerungsgeschäfte",
+            "  des Jahres zusammen (§ 23 Abs. 3 Satz 5 EStG). Steuerreport und",
+            "  Steuernachweis rechnen nur mit den KYC-Vorgängen; maßgeblich ist die",
+            "  Summe unten.",
+            "",
+            f"  Gewinn steuerpflichtig, KYC:                  {_r(kyc):>12,.2f} EUR",
+            f"  Gewinn steuerpflichtig, noKYC:                {_r(nk_sells + nk_fees):>12,.2f} EUR",
+            f"    davon aus Verkäufen:                        {_r(nk_sells):>12,.2f} EUR",
+            f"    davon aus Gebühren in BTC:                  {_r(nk_fees):>12,.2f} EUR",
+            f"  {'─' * 65}",
+            f"  Gewinn steuerpflichtig gesamt (Bitcoin):      {_r(total):>12,.2f} EUR",
+        ]
+        grenze = f"Freigrenze {self.year} ({_r(fg):,.0f} EUR)"
+        if total >= fg:
+            # wie im Steuerreport: exakt die Grenze ist bereits voll steuerpflichtig
+            lines.append(f"  {grenze}: ERREICHT/ÜBERSCHRITTEN → voller Betrag steuerpflichtig")
+            lines.append("  Anlage SO: JA, mit dem gesamten Gewinn, auch dem noKYC-Anteil.")
+            lines.append("  Mehrere Veräußerungen: gesonderte Aufstellung beilegen; der")
+            lines.append("  Steuernachweis enthält nur den KYC-Teil.")
+        elif total > 0:
+            lines.append(f"  {grenze}: NICHT ERREICHT → steuerfrei")
+            lines.append("  Anlage SO: keine Angabe nötig.")
+        elif total < 0:
+            lines.append("  Ergebnis ist ein Verlust: in der Anlage SO angeben, einschließlich des")
+            lines.append("  noKYC-Anteils. Er wird mit Gewinnen aus privaten Veräußerungsgeschäften")
+            lines.append("  des Vorjahres oder späterer Jahre verrechnet (§ 23 Abs. 3 Satz 8 EStG).")
+        else:
+            lines.append(f"  {grenze}: kein steuerpflichtiger Gewinn")
+        lines.append("  Weitere private Veräußerungsgeschäfte (z. B. Gold, andere Kryptowerte)")
+        lines.append("  zählen für die Freigrenze mit.")
+        unpriced = [sr for sr in self.fees + self.no_kyc_fees if not sr.is_priced]
+        uncovered = sum((sr.unmatched_btc for sr in self.sells + self.no_kyc_sells), Decimal("0"))
+        if unpriced or uncovered > 0:
+            lines.append("  ACHTUNG: Summen unvollständig (Gebühren ohne Tageskurs oder Mengen")
+            lines.append("  ohne Anschaffung, Einzelheiten in den Abschnitten unten bzw. im Report).")
+        return lines
 
     def _summary_section(self) -> list[str]:
         lines = []
@@ -485,7 +555,7 @@ class TaxReport:
         lines.append("")
         lines.append("~" * 72)
         lines.append("  INTERNE ÜBERSICHT — noKYC (Bisq/Robosats/P2P)")
-        lines.append("  Nicht für Finanzamt — nur für interne Kalkulation und Rückfragen")
+        lines.append("  Nicht ungefragt weitergeben — eigene Kalkulation und Rückfragen")
         lines.append("~" * 72)
 
         if self.no_kyc_buys:
@@ -529,6 +599,11 @@ class TaxReport:
                         f"  →  {_signed(m.gain_eur)} EUR  [{status}]"
                     )
                 lines.append(f"    Gewinn gesamt: {_signed(sr.total_gain)} EUR")
+            nk_tax = sum((sr.total_gain_taxable for sr in self.no_kyc_sells), Decimal("0"))
+            nk_free = sum((sr.total_gain_tax_free for sr in self.no_kyc_sells), Decimal("0"))
+            lines.append("")
+            lines.append(f"  SUMME noKYC-Verkäufe — davon steuerpflichtig (bis 1 Jahr): {_signed(nk_tax)} EUR"
+                         f"   steuerfrei (über 1 Jahr): {_signed(nk_free)} EUR")
 
         if self.no_kyc_fees:
             lines.append("")

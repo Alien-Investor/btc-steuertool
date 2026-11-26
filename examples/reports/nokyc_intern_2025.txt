@@ -1,17 +1,36 @@
 ========================================================================
-  !! INTERN — NICHT FÜR FINANZAMT BESTIMMT !!
+  !! INTERN — NICHT UNGEFRAGT WEITERGEBEN !!
 
-  Diese Datei enthält noKYC-Käufe und -Verkäufe (Bisq / Robosats / P2P).
-  Sie dient ausschließlich der eigenen Buchführung.
-  NICHT an Steuerberater oder Finanzamt weitergeben.
+  Diese Datei enthält noKYC-Käufe und -Verkäufe (Bisq / Robosats / P2P)
+  für die eigene Buchführung. Sie gehört nicht in die Belegkette des
+  Steuernachweises. Steuerpflichtige Gewinne daraus gehören aber in die
+  Steuererklärung (Abschnitt STEUERERKLÄRUNG).
 
-  Für das Finanzamt:  steuerreport_2025.txt
-  Formaler Nachweis:  steuernachweis_2025.txt
+  Für 2025 gibt es keinen Steuernachweis und keinen Steuerreport:
+  im Jahr liegen nur noKYC-Vorgänge.
 ========================================================================
+
+STEUERERKLÄRUNG 2025 — FREIGRENZE KYC UND noKYC ZUSAMMEN
+------------------------------------------------------------------------
+  Die Freigrenze gilt je Person für alle privaten Veräußerungsgeschäfte
+  des Jahres zusammen (§ 23 Abs. 3 Satz 5 EStG). Steuerreport und
+  Steuernachweis rechnen nur mit den KYC-Vorgängen; maßgeblich ist die
+  Summe unten.
+
+  Gewinn steuerpflichtig, KYC:                          0.00 EUR
+  Gewinn steuerpflichtig, noKYC:                      120.19 EUR
+    davon aus Verkäufen:                              120.00 EUR
+    davon aus Gebühren in BTC:                          0.19 EUR
+  ─────────────────────────────────────────────────────────────────
+  Gewinn steuerpflichtig gesamt (Bitcoin):            120.19 EUR
+  Freigrenze 2025 (1,000 EUR): NICHT ERREICHT → steuerfrei
+  Anlage SO: keine Angabe nötig.
+  Weitere private Veräußerungsgeschäfte (z. B. Gold, andere Kryptowerte)
+  zählen für die Freigrenze mit.
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   INTERNE ÜBERSICHT — noKYC (Bisq/Robosats/P2P)
-  Nicht für Finanzamt — nur für interne Kalkulation und Rückfragen
+  Nicht ungefragt weitergeben — eigene Kalkulation und Rückfragen
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
   noKYC-VERKÄUFE (aus noKYC-FiFo-Pool)
@@ -20,6 +39,8 @@
   Verkauf: 2025-02-14  0.00300000 BTC  @  95,000.00 EUR/BTC  =  285.00 EUR  (Verkauf aus noKYC-Bestand)
     Lot: Kauf 2024-03-10  (manual, aus nokyc_wallet)  0.00300000 BTC  @  55,000.00 EUR/BTC  →  +120.00 EUR  [341 Tage — innerhalb Haltefrist]
     Gewinn gesamt: +120.00 EUR
+
+  SUMME noKYC-Verkäufe — davon steuerpflichtig (bis 1 Jahr): +120.00 EUR   steuerfrei (über 1 Jahr): +0.00 EUR
 
   noKYC-GEBÜHREN IN BTC (Veräußerung des Gebührenanteils, aus noKYC-Pool)
   Datum        Quelle           Gebühr BTC  Kurs EUR/BTC     Erlös  Einstand    Gewinn  Status

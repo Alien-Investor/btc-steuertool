@@ -446,8 +446,8 @@
           <li><strong>Steuerreport:</strong> die vollständige Übersicht: Käufe, Veräußerungen mit FiFo-Zuordnung, Haltefristen, alle Umbuchungen, Bestände zum 31.12., Zusammenfassung mit Freigrenzen-Check. Fürs Finanzamt nur, wenn es Unterlagen anfordert.</li>
           <li><strong>Steuernachweis:</strong> formaler, druckfertiger Nachweis für Steuererklärung oder Steuerberater. Er enthält nur, was das Steuerjahr betrifft: alle Veräußerungen (auch steuerfreie), Gebühren in Bitcoin, Schenkungen und die Umbuchungen der dabei abgegebenen Bitcoin. Fürs Finanzamt.</li>
           <li><strong>Käufe / Verkäufe (CSV):</strong> Tabellen für Excel oder LibreOffice. Optional.</li>
-          <li><strong>⚠ noKYC intern:</strong> deine private Übersicht der noKYC-Bestände. Niemals weitergeben.</li>
-          <li><strong>⚠ Wallet-Abgleich intern:</strong> deine Wallets mit echten Namen, die Zuordnung aller Überträge, offene Punkte und der Vergleich zur früheren gemeinsamen Rechnung. Niemals weitergeben.</li>
+          <li><strong>⚠ noKYC intern:</strong> deine private Übersicht der noKYC-Käufe, -Verkäufe und -Bestände. Gab es im Jahr noKYC-Verkäufe (auch Gebühren in Bitcoin), steht oben die gemeinsame Freigrenzen-Rechnung aus KYC und noKYC: Sie sagt dir, ob und was in die Anlage SO gehört. Nicht ungefragt weitergeben.</li>
+          <li><strong>⚠ Wallet-Abgleich intern:</strong> deine Wallets mit echten Namen, die Zuordnung aller Überträge, offene Punkte und der Vergleich zur früheren gemeinsamen Rechnung. Nicht ungefragt weitergeben.</li>
         </ul>
         <p>Auch Gewinne aus noKYC-Verkäufen sind steuerpflichtig und gehören in die Steuererklärung. Die Trennung dient deiner Privatsphäre und einer sauberen Buchführung, nicht dem Verschweigen.</p>
 
@@ -503,8 +503,8 @@
           <li><strong>Steuerreport:</strong> the complete overview: purchases, disposals with FiFo matching, holding periods, all transfers, holdings on 31 December, summary with exemption-limit check. For the tax office only if it requests documents.</li>
           <li><strong>Steuernachweis:</strong> formal, print-ready statement for your tax return or tax advisor. It contains only what concerns the tax year: all disposals (tax-free ones too), fees paid in bitcoin, gifts and the transfers of the bitcoin given up in them. For the tax office.</li>
           <li><strong>Purchases / sales (CSV):</strong> tables for Excel or LibreOffice. Optional.</li>
-          <li><strong>⚠ noKYC intern:</strong> your private overview of noKYC holdings. Never hand it over.</li>
-          <li><strong>⚠ Wallet check internal:</strong> your wallets with their real names, the matching of all transfers, open items and the comparison with the former pooled calculation. Never hand it over.</li>
+          <li><strong>⚠ noKYC intern:</strong> your private overview of noKYC purchases, sales and holdings. If you had noKYC sales in the year (including fees paid in bitcoin), the top shows the combined exemption-limit check across KYC and noKYC: it tells you whether and what belongs in Anlage SO. Do not hand it over unless asked.</li>
+          <li><strong>⚠ Wallet check internal:</strong> your wallets with their real names, the matching of all transfers, open items and the comparison with the former pooled calculation. Do not hand it over unless asked.</li>
         </ul>
         <p>Gains from noKYC sales are taxable too and must be declared. The separation serves your privacy and clean bookkeeping, not concealment.</p>
 
@@ -614,7 +614,7 @@
       <div class="card-label" id="card03-label">// 03 — Reports</div>
       <div class="tabs year-tabs" id="year-tabs"></div>
       <div class="tabs" id="doc-tabs"></div>
-      <div id="doc-intern-badge" class="badge-intern hidden">!! INTERN — NICHT FÜR FINANZAMT ODER STEUERBERATER !!</div>
+      <div id="doc-intern-badge" class="badge-intern hidden">!! INTERN — NICHT UNGEFRAGT WEITERGEBEN !!</div>
       <pre class="report" id="report-view"></pre>
       <div class="report-actions">
         <button class="btn" id="btn-download">⬇ Diese Datei herunterladen</button>
@@ -750,7 +750,7 @@
         btnDemo: 'Mit Beispieldaten testen', btnReset: 'Zurücksetzen', btnRun: 'Report berechnen →',
         card02: '// 02 — System-Log',
         card03: '// 03 — Reports',
-        internBadge: '!! INTERN — NICHT FÜR FINANZAMT ODER STEUERBERATER !!',
+        internBadge: '!! INTERN — NICHT UNGEFRAGT WEITERGEBEN !!',
         btnDownload: '⬇ Diese Datei herunterladen',
         btnDownloadAll: '⬇ Alle Dateien (ZIP)',
         btnSave: '⬇ Diese Datei speichern…',
@@ -896,7 +896,7 @@
         btnDemo: 'Try with sample data', btnReset: 'Reset', btnRun: 'Calculate report →',
         card02: '// 02 — System log',
         card03: '// 03 — Reports',
-        internBadge: '!! INTERNAL — NOT FOR THE TAX OFFICE OR YOUR TAX ADVISOR !!',
+        internBadge: '!! INTERNAL — DO NOT HAND OVER UNLESS ASKED !!',
         btnDownload: '⬇ Download this file',
         btnDownloadAll: '⬇ All files (ZIP)',
         btnSave: '⬇ Save this file…',

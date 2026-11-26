@@ -798,6 +798,56 @@ class SlimProofTest(unittest.TestCase):
         self.assertEqual(disposal_moves(rows, []), [])
 
 
+class NoKycFreigrenzeTest(unittest.TestCase):
+    """v1.7: Die Freigrenze gilt für KYC und noKYC zusammen (§ 23 Abs. 3 Satz 5 EStG).
+    Die gemeinsame Rechnung steht nur in nokyc_intern — die offiziellen Dokumente
+    bleiben ohne noKYC-Spur (Golden: steuerreport/steuernachweis unverändert)."""
+
+    @staticmethod
+    def _report(kyc_gain, nokyc_gain, year=2025):
+        from types import SimpleNamespace as NS
+        from src.tax_report import TaxReport
+        when = datetime(year, 6, 1, tzinfo=timezone.utc)
+
+        def sale(gain, no_kyc):
+            return NS(sell_tx=NS(date=when, no_kyc=no_kyc), total_gain_taxable=D(gain),
+                      total_gain_tax_free=D("0"), unmatched_btc=D("0"), matches=[])
+        return TaxReport(all_transactions=[], sell_results=[sale(kyc_gain, False), sale(nokyc_gain, True)],
+                         remaining_lots=[], warnings=[], year=year)
+
+    def test_sum_over_both_classes_decides(self):
+        # Jeder Teil für sich unter der Grenze, zusammen darüber — der Fall aus dem Video-Faktencheck
+        text = "\n".join(self._report("600", "500")._combined_tax_section())
+        self.assertIn("1,100.00 EUR", text)
+        self.assertIn("ERREICHT/ÜBERSCHRITTEN", text)
+        self.assertIn("Anlage SO: JA", text)
+
+    def test_threshold_edges(self):
+        self.assertIn("NICHT ERREICHT", "\n".join(self._report("0", "999.99")._combined_tax_section()))
+        # exakt die Grenze ist bereits voll steuerpflichtig (wie im Steuerreport)
+        self.assertIn("ERREICHT/ÜBERSCHRITTEN", "\n".join(self._report("0", "1000")._combined_tax_section()))
+        self.assertIn("Verlust", "\n".join(self._report("0", "-5")._combined_tax_section()))
+
+    def test_without_nokyc_disposal_no_section(self):
+        r = self._report("50", "0")
+        r.no_kyc_sells = []
+        self.assertEqual(r._combined_tax_section(), [])
+
+    def test_header_matches_existing_documents(self):
+        import tempfile
+        from tests.test_golden import _examples_copy, _run
+        with tempfile.TemporaryDirectory() as tmp:
+            reports = _run(_examples_copy(tmp))
+            only_nokyc = (reports / "nokyc_intern_2025.txt").read_text(encoding="utf-8")
+            mixed = (reports / "nokyc_intern_2024.txt").read_text(encoding="utf-8")
+        self.assertNotIn("steuernachweis_2025.txt", only_nokyc)
+        self.assertIn("keinen Steuernachweis", only_nokyc)
+        self.assertIn("steuernachweis_2024.txt", mixed)
+        self.assertIn("STEUERERKLÄRUNG 2025", only_nokyc)
+        self.assertIn("120.19 EUR", only_nokyc)
+        self.assertNotIn("NICHT an Steuerberater", only_nokyc)
+
+
 def de_year(dt):
     return de_date(dt).year
 

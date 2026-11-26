@@ -310,35 +310,38 @@ noKYC-Käufe tauchen in **keiner** der Finanzamt-Dateien auf:
 
 Das Tool erzeugt stattdessen eine eigene Datei:
 
-- `nokyc_intern_2025.txt` — **für deine eigene Buchführung**, nicht beilegen
+- `nokyc_intern_2025.txt` — **für deine eigene Buchführung**, nicht ungefragt beilegen
 
-Diese Datei beginnt mit einem deutlichen Warnhinweis:
+Diese Datei beginnt mit einem deutlichen Hinweis:
 
 ```
 ========================================================================
-  !! INTERN — NICHT FÜR FINANZAMT BESTIMMT !!
+  !! INTERN — NICHT UNGEFRAGT WEITERGEBEN !!
 
-  Diese Datei enthält noKYC-Käufe und -Verkäufe (Bisq / Robosats / P2P).
-  Sie dient ausschließlich der eigenen Buchführung.
-  NICHT an Steuerberater oder Finanzamt weitergeben.
+  Diese Datei enthält noKYC-Käufe und -Verkäufe (Bisq / Robosats / P2P)
+  für die eigene Buchführung. Sie gehört nicht in die Belegkette des
+  Steuernachweises. Steuerpflichtige Gewinne daraus gehören aber in die
+  Steuererklärung (Abschnitt STEUERERKLÄRUNG).
 
-  Für das Finanzamt:  steuerreport_2025.txt
-  Formaler Nachweis:  steuernachweis_2025.txt
+  Steuernachweis:     steuernachweis_2025.txt
+  Steuerreport:       steuerreport_2025.txt
 ========================================================================
 ```
 
-Danach folgen die noKYC-Käufe, die noKYC-Verkäufe mit FiFo-Zuordnung, Haltedauer und Gewinn
-je Lot, Gebühren in Bitcoin und die verbleibenden noKYC-Bestände. Gab es in einem Jahr nur
-noKYC-Vorgänge, erzeugt das Tool für dieses Jahr keinen Steuerreport und keinen Steuernachweis.
+Gab es im Jahr noKYC-Verkäufe oder in Bitcoin bezahlte noKYC-Gebühren, folgt der Abschnitt
+**STEUERERKLÄRUNG**: der steuerpflichtige Gewinn aus KYC und noKYC zusammen, geprüft gegen
+die Freigrenze, und ob und was in die Anlage SO gehört. Danach folgen die noKYC-Käufe, die
+noKYC-Verkäufe mit FiFo-Zuordnung, Haltedauer und Gewinn je Lot samt Summenzeile, Gebühren in
+Bitcoin und die verbleibenden noKYC-Bestände. Gab es in einem Jahr nur noKYC-Vorgänge, erzeugt
+das Tool für dieses Jahr keinen Steuerreport und keinen Steuernachweis; der Kopf sagt das dann.
 
 **Zur Rechtslage:** Die Trennung betrifft nur die Unterlagen, nicht die Steuerpflicht. Für
 Verkäufe aus noKYC-Beständen gelten dieselben Regeln wie für alle anderen: Liegt zwischen Kauf
 und Verkauf nicht mehr als ein Jahr, ist der Gewinn steuerpflichtig (§ 23 Abs. 1 Satz 1 Nr. 2 EStG).
 Diese Gewinne zählen für die Steuererklärung mit, auch bei der Freigrenze. Steuerreport und
-Steuernachweis rechnen sie nicht mit. In `nokyc_intern_JAHR.txt` steht der Gewinn je Lot:
-Steuerpflichtig sind die Lots mit „innerhalb Haltefrist“, bei den Gebühren die Zeile „davon
-steuerpflichtig“. Die Summe bildest du selbst und trägst sie in die Anlage SO ein oder nennst
-sie deinem Steuerberater. Fragt das Finanzamt nach, musst du auch zu diesen Beständen Auskunft
+Steuernachweis rechnen sie nicht mit, darum steht die gemeinsame Rechnung im Abschnitt
+STEUERERKLÄRUNG der internen Datei. Ob und was davon in die Anlage SO gehört, steht dort;
+nenne es auch deinem Steuerberater. Fragt das Finanzamt nach, musst du auch zu diesen Beständen Auskunft
 geben und Belege vorlegen (§ 90 AO, BMF-Schreiben vom 06.03.2025, Rn. 100 bis 104).
 
 **Wichtig für den Steuernachweis:** Bei noKYC-Käufen gibt es keinen Broker-Beleg.

@@ -10,6 +10,13 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   aller Vorgänge sind entfallen; vollständig stehen sie weiter im Steuerreport, für den Fall, dass das Finanzamt Unterlagen
   anfordert. Unter „Datenquellen“ nennt der Nachweis nur noch die Quellen der ausgewiesenen Vorgänge. Vorher
   standen dort alle eingelesenen Konten aller Jahre, im Nachweis 2022 also auch ein Konto, das erst 2024 dazukam.
+- **Freigrenze mit noKYC-Gewinnen:** Die interne Datei „noKYC intern“ rechnet jetzt den steuerpflichtigen Gewinn aus KYC und
+  noKYC zusammen, prüft ihn gegen die Freigrenze und sagt, ob und was in die Anlage SO gehört. Vorher prüften nur Steuerreport
+  und Steuernachweis die Freigrenze, und zwar ohne noKYC-Gewinne: Wer erst mit beiden zusammen die Freigrenze erreichte, las dort
+  „nicht erreicht“. Die offiziellen Dokumente bleiben ohne noKYC-Angaben. Dazu eine Summenzeile für die noKYC-Verkäufe.
+- **„noKYC intern“ ehrlicher beschriftet:** „nicht ungefragt weitergeben“ statt „nicht an Steuerberater oder Finanzamt“, denn
+  die Gewinne daraus gehören in die Erklärung. In einem Jahr nur mit noKYC-Vorgängen verweist der Kopf nicht mehr auf einen
+  Steuerreport und Steuernachweis, die es für dieses Jahr nicht gibt.
 - **Handbuch:** Steuerreport und Steuernachweis neu beschrieben, dazu was du von dir aus mitschicken musst und was nur auf
   Anforderung.
 

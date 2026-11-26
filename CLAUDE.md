@@ -62,6 +62,9 @@ Datei und Zeile; `main._parse_file` setzt den Dateibezug nach.
 - `TaxReport` filtert `no_kyc=True` aus offiziellen Käufen, Verkäufen und Lots heraus
 - Separate Datei `nokyc_intern_YYYY.txt` zeigt noKYC-Käufe, -Verkäufe (mit FiFo-Zuordnung
   und Haltefrist), Wallet-Aktivität (`bitbox/nokyc/`) und verbleibende Bestände
+- **Freigrenze KYC + noKYC nur in `nokyc_intern` (v1.7, `TaxReport._combined_tax_section`):** Abschnitt STEUERERKLÄRUNG mit
+  gemeinsamer Summe, Freigrenze und Anlage-SO-Aussage. Steuerreport und Nachweis bekommen keinen Hinweis darauf (er stünde
+  nur bei noKYC-Daten da = Ein-Weg-Indikator); ihr „Anlage SO: NEIN … sofern keine weiteren Veräußerungsgeschäfte“ bleibt.
 - Neue noKYC-Quellen: einfach `no_kyc=True` im Parser setzen — Rest automatisch
 
 
@@ -154,8 +157,8 @@ Trockenproben der Release-Sperre jetzt `bash ~/security-audit-skill/btc-steuerto
 Tutorial-Video v1.6 `QhgFL80ktZI` (07.11.2026) ist auf `steuertool-guide.html` eingebettet, die Seite ist jetzt die schlanke Video-Seite (das „?“-Handbuch
 bleibt die einzige ausführliche Textquelle). Befunde aus den Faktenchecks zum Video (Handbuch-Wortlaut, Freigrenze ohne noKYC-Gewinne, Kopf und
 Summenzeile von `nokyc_intern`) liegen in `youtube-videos-automatik/btc-steuertool-guide/_befunde_handbuch.md`. Im Januar v1.7 mit den Kurstabellen
-bis 31.12. und dem Handbuch-Linktext „Video-Anleitung“ statt „Ausführliche Anleitung mit Bildern“. Schlanker Steuernachweis ist seit 27.11.2026
-fertig (CHANGELOG „v1.7 — in Arbeit“, Datum beim Release setzen). **Für v1.7 vorgemerkt (Nutzer 07.11.2026):** Pocket schlägt den EZB-Kurs nach dem UTC-Datum nach (`broker_pocket.py`, `date.date()`),
+bis 31.12. und dem Handbuch-Linktext „Video-Anleitung“ statt „Ausführliche Anleitung mit Bildern“. Schlanker Steuernachweis und gemeinsame
+Freigrenze in `nokyc_intern` sind seit 27.11.2026 fertig (CHANGELOG „v1.7 — in Arbeit“, Datum beim Release setzen). **Für v1.7 vorgemerkt (Nutzer 07.11.2026):** Pocket schlägt den EZB-Kurs nach dem UTC-Datum nach (`broker_pocket.py`, `date.date()`),
 Swissquote und Sammelimport nach dem deutschen Kalendertag — prüfen und angleichen (ändert Reports betroffener Nutzer, im CHANGELOG nennen).
 **Vorgemerkte Querfunde aus Schwester-Audits stehen NUR in der lokalen `QUERFUNDE.md` (gitignoriert).** Diese CLAUDE.md ist öffentlich (GitHub) — offene Schwächen des Release-Wegs gehören nie hierher.
 Diese Datei (22 KB) beim nächsten Mal unter den Richtwert bringen (Umbau mit Nutzer abgestimmt, Wortlaut beim Auslagern unverändert). Nächster Desktop-Neubau gemeinsam mit Alien Pass, Alien Notes und Sachwert-Tresor auf Electron 46 im Februar 2027, spätestens 2027-02-28
