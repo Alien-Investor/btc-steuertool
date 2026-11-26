@@ -3,6 +3,16 @@
 Das CLI und die Web-Version haben keine eigenen Versionen; sie laufen immer auf dem Stand von `main`.
 Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die denselben Rechenkern enthalten.
 
+## v1.7 — in Arbeit
+- **Schlankerer Steuernachweis:** Der Nachweis enthält nur noch, was das Steuerjahr betrifft: alle Veräußerungen (auch
+  steuerfreie), Gebühren in Bitcoin, Schenkungen und die Umbuchungen, über die die dabei abgegebenen Bitcoin in die abgebende
+  Wallet kamen, jetzt auch aus Vorjahren. Die Liste der Käufe des Jahres, Umbuchungen ohne Bezug zu einem Abgang und die Zähler
+  aller Vorgänge sind entfallen; vollständig stehen sie weiter im Steuerreport, für den Fall, dass das Finanzamt Unterlagen
+  anfordert. Unter „Datenquellen“ nennt der Nachweis nur noch die Quellen der ausgewiesenen Vorgänge. Vorher
+  standen dort alle eingelesenen Konten aller Jahre, im Nachweis 2022 also auch ein Konto, das erst 2024 dazukam.
+- **Handbuch:** Steuerreport und Steuernachweis neu beschrieben, dazu was du von dir aus mitschicken musst und was nur auf
+  Anforderung.
+
 ## v1.6 — 2026-11-07
 - **Kurstabellen bis 06.11.2026:** BTC/EUR-Tagesschlusskurse (Bitstamp) für in BTC bezahlte Gebühren, vorher bis 14.08.2026, und
   EZB-Referenzkurse für USD und CHF, vorher bis 01.10.2026. In BTC bezahlte Gebühren vom 15.08. bis 06.11.2026 werden jetzt bewertet statt

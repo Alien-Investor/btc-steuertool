@@ -94,6 +94,35 @@ def move_rows(engine, year: int | None = None) -> list[MoveRow]:
     return sorted(rows, key=lambda r: (r.date, r.src, r.dst))
 
 
+def disposal_moves(rows: list[MoveRow], disposals: list) -> list[MoveRow]:
+    """Umbuchungen, über die die Einheiten der Bestandsabgänge (Verkauf, Gebühr,
+    Schenkung) in die abgebende Wallet gelangt sind — auch über mehrere Stationen
+    und aus Vorjahren (Rn. 102: jede Veräußerung einzeln nachvollziehbar).
+
+    Umbuchungen ohne Bezug zu einem Abgang fallen weg: für das Steuerjahr sind sie
+    ohne Bedeutung; vollständig stehen sie im Steuerreport (Rn. 103, auf Anforderung).
+    Ein Lot wird über (Anschaffungszeitpunkt, Quelle) wiedererkannt; trifft der
+    Schlüssel mehrere Umbuchungen, bleiben alle stehen (eine Zeile zu viel statt
+    einer Lücke in der Kette).
+    """
+    todo = [(m.lot_wallet, sr.sell_tx.date, (m.lot_purchase_date, m.lot_source))
+            for sr in disposals for m in sr.matches if m.lot_wallet]
+    seen = set()
+    keep: set[int] = set()
+    while todo:
+        item = todo.pop()
+        if item in seen:
+            continue
+        seen.add(item)
+        wallet, until, key = item
+        for i, r in enumerate(rows):
+            if r.dst == wallet and r.date <= until and any(
+                    (l.purchase_date, l.source) == key for l in r.lots):
+                keep.add(i)
+                todo.append((r.src, r.date, key))
+    return [r for i, r in enumerate(rows) if i in keep]
+
+
 def _lot_range(lots: list[Lot]) -> str:
     if not lots:
         return "—"

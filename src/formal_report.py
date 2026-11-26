@@ -9,9 +9,9 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .models import Transaction, TxType, SellResult, Lot, de_date, own_wallet
+from .models import Transaction, SellResult, Lot, de_date, own_wallet
 from .tax_report import _freigrenze
-from .wallet_report import label as wallet_label, move_table
+from .wallet_report import label as wallet_label, move_table, disposal_moves
 from . import btc_prices, fx_rates, parsers
 
 # Produktnamen für „Datenquellen" (BitBox hat eine eigene, ältere Zeile)
@@ -54,10 +54,15 @@ def generate_tax_free_proof(
     wallet_labels: dict[str, str] | None = None,
     moves: list | None = None,
 ) -> None:
-    """Erzeugt einen formalen Steuernachweis als Textdatei."""
+    """Erzeugt einen formalen Steuernachweis als Textdatei.
+
+    Der Nachweis enthält, was die Erklärung des Jahres trägt (Anlage SO, BMF
+    06.03.2025 Rn. 90, 102): die Bestandsabgänge des Jahres mit FiFo-Zuordnung, die
+    Umbuchungen der dabei abgegebenen Einheiten und die Belege dazu. Anschaffungen
+    des Jahres, übrige Umbuchungen und Bestände stehen nur im Steuerreport (für die
+    Vorlage auf Anforderung, Rn. 101–104). `moves` sind die Umbuchungen aller Jahre.
+    """
     labels = wallet_labels or {}
-    # Umbuchungen des Jahres — nur KYC (noKYC erscheint nie im Nachweis)
-    moves_in_year = [r for r in (moves or []) if not r.no_kyc and de_date(r.date).year == year]
 
     # Jahres-Zuordnung nach deutschem Kalenderdatum (Europe/Berlin), nicht UTC
     sells_in_year = [
@@ -77,11 +82,21 @@ def generate_tax_free_proof(
         key=lambda sr: sr.sell_tx.date,
     )
     unpriced_fees = [sr for sr in fees_in_year if not sr.is_priced]
-    buys_in_year = sorted(
-        [t for t in all_transactions if t.type == TxType.BUY and de_date(t.date).year == year and not t.no_kyc],
-        key=lambda t: t.date,
-    )
     kyc_transactions = [t for t in all_transactions if not t.no_kyc]
+    disposals = sells_in_year + fees_in_year + gifts_in_year
+    # Umbuchungen nur KYC (noKYC erscheint nie im Nachweis) und nur die, über die
+    # abgegebene Einheiten gewandert sind
+    path_moves = disposal_moves([r for r in (moves or []) if not r.no_kyc], disposals)
+    # Beteiligte Quellen und Wallets: Ort jedes Abgangs, Herkunft und Wallet jedes
+    # verbrauchten Lots, Stationen der Umbuchungen. Nur sie erscheinen unter
+    # „Datenquellen" — es sind genau die Exporte, die als Beleg beiliegen.
+    involved: set[str] = set()
+    for sr in disposals:
+        involved.update((sr.sell_tx.source, sr.sell_tx.wallet))
+        for m in sr.matches:
+            involved.update((m.lot_source, m.lot_wallet))
+    for r in path_moves:
+        involved.update((r.src, r.dst))
 
     lines = []
     W = 76
@@ -443,12 +458,12 @@ def generate_tax_free_proof(
         sep("-")
 
     # =========================================================
-    # UMBUCHUNGEN ZWISCHEN EIGENEN WALLETS (Rn. 62, Dokumentation Rn. 103)
+    # UMBUCHUNGEN DER ABGEGEBENEN EINHEITEN (Rn. 62, 102; vollständig Rn. 103)
     # =========================================================
-    if moves_in_year:
+    if path_moves:
         blank()
         sep()
-        lines.append(f"  UMBUCHUNGEN ZWISCHEN EIGENEN WALLETS {year} (keine Veräußerung)")
+        lines.append("  UMBUCHUNGEN DER ABGEGEBENEN EINHEITEN (keine Veräußerung)")
         sep()
         blank()
         para(
@@ -457,20 +472,23 @@ def generate_tax_free_proof(
             "Rn. 62), gibt die abgebende Wallet bei jedem Übertrag ihre zuerst "
             "angeschafften Einheiten ab; Anschaffungsdatum und Anschaffungskosten gehen "
             "unverändert auf die empfangende Wallet über und werden dort nach dem "
-            "Anschaffungsdatum eingereiht. Die Spalte Anschaffung nennt die Anschaffungstage "
-            "der übertragenen Einheiten, die Spalte Zuordnung, woran Abgang und Eingang "
-            "einander zugeordnet wurden."
+            "Anschaffungsdatum eingereiht. Aufgeführt sind die Umbuchungen, über die "
+            "die oben ausgewiesenen veräußerten bzw. unentgeltlich übertragenen Einheiten "
+            "in die abgebende Wallet gelangt sind, auch über mehrere Stationen und aus "
+            "früheren Jahren. Die Spalte "
+            "Anschaffung nennt die Anschaffungstage der übertragenen Einheiten, die "
+            "Spalte Zuordnung, woran Abgang und Eingang einander zugeordnet wurden."
         )
         blank()
-        lines.extend(move_table(moves_in_year, labels))
-        if any(r.dst == "extern" for r in moves_in_year):
+        lines.extend(move_table(path_moves, labels))
+        if any(r.dst == "extern" for r in path_moves):
             blank()
             para(
                 "Zeilen mit dem Ziel \"nicht eingelesen\": Abgänge, zu denen in den "
                 "eingelesenen Daten kein Eingang gefunden wurde. Sie werden als Übertrag in "
                 "eine eigene, hier nicht ausgewertete Wallet behandelt (keine Veräußerung)."
             )
-        if any(r.src == "extern" for r in moves_in_year):
+        if any(r.src == "extern" for r in path_moves):
             blank()
             para(
                 "Zeilen mit der Herkunft \"nicht eingelesen\": Eingänge, zu denen in den "
@@ -481,38 +499,9 @@ def generate_tax_free_proof(
         blank()
         sep("-")
 
-    # =========================================================
-    # ALLE KÄUFE IM BERICHTSJAHR (Vollständigkeitsnachweis)
-    # =========================================================
-    blank()
-    sep()
-    lines.append(f"  ANSCHAFFUNGEN {year} (nicht steuerpflichtig — zur Vollständigkeit)")
-    sep()
-    blank()
-    para(
-        f"Die folgenden Anschaffungen wurden im Jahr {year} getätigt. "
-        f"Sie begründen neue Veräußerungsfristen und sind erst nach Ablauf eines Jahres "
-        f"steuerfrei veräußerbar."
-    )
-    blank()
-    lines.append(f"  {'Datum':<12} {'Plattform':<14} {'Menge BTC':>14} {'Kurs EUR/BTC':>14} {'Gebühr':>10} {'Einstand':>12}")
-    lines.append(f"  {'─'*12} {'─'*14} {'─'*14} {'─'*14} {'─'*10} {'─'*12}")
-
-    total_btc_bought: Decimal = Decimal("0")
-    total_eur_spent: Decimal = Decimal("0")
-
-    for tx in buys_in_year:
-        einstand = _r(tx.eur_amount + tx.fee_eur)
-        lines.append(
-            f"  {de_date(tx.date).strftime('%d.%m.%Y'):<12} {tx.source:<14} "
-            f"{tx.btc_amount:>14.8f} {_r(tx.eur_price_per_btc):>14,.2f} "
-            f"{_r(tx.fee_eur):>10,.2f} {einstand:>12,.2f}"
-        )
-        total_btc_bought += tx.btc_amount
-        total_eur_spent += einstand
-
-    blank()
-    lines.append(f"  {'SUMME':<28} {total_btc_bought:>14.8f} {'':>14} {'':>10} {_r(total_eur_spent):>12,.2f}")
+    # Anschaffungen des Jahres stehen bewusst nicht im Nachweis: für das Steuerjahr
+    # ohne Bedeutung (die verbrauchten Lots stehen in der FiFo-Zuordnung), sie
+    # stehen im Steuerreport (v1.7).
 
     # =========================================================
     # METHODIK & DATENQUELLEN
@@ -541,8 +530,9 @@ def generate_tax_free_proof(
         "abgebenden Wallet mit ihrem Anschaffungsdatum und ihren Anschaffungskosten "
         "in die empfangende Wallet; sie werden dort nach dem Anschaffungsdatum "
         "eingereiht. Wie Einheiten beim Übertrag zuzuordnen sind, regelt das "
-        "BMF-Schreiben nicht ausdrücklich; die hier gewählte Zuordnung ist "
-        "dokumentiert (Abschnitt Umbuchungen)."
+        + ("BMF-Schreiben nicht ausdrücklich; die hier gewählte Zuordnung ist "
+           "dokumentiert (Abschnitt Umbuchungen)." if path_moves else
+           "BMF-Schreiben nicht ausdrücklich.")
     )
     blank()
     para(
@@ -580,7 +570,17 @@ def generate_tax_free_proof(
     )
     blank()
     lines.append("  Datenquellen:")
-    sources = set(t.source for t in kyc_transactions)
+    # Nur die beteiligten Exporte (siehe `involved`), nicht alle eingelesenen: die
+    # Liste über alle Quellen und Jahre nannte im Nachweis 2022 auch Konten, die
+    # erst 2024 dazukamen (v1.7). Der Satz sagt nichts über weitere Bestände.
+    sources = {t.source for t in kyc_transactions} & involved
+    para(
+        "    Aufgeführt sind die Datenquellen der oben ausgewiesenen Vorgänge und "
+        "der Anschaffung der dabei abgegebenen Einheiten."
+        if sources else
+        "    Im Steuerjahr gab es keine Veräußerung und keine unentgeltliche "
+        "Übertragung; es werden daher keine Datenquellen aufgeführt."
+    )
     bitbox_wallets = sorted(s for s in sources if (own_wallet(s) or ("",))[0] == "bitbox")
     if bitbox_wallets:
         # Nur die ANZAHL, nie die Wallet-Namen: die Namen sind private Labels aus
@@ -608,15 +608,17 @@ def generate_tax_free_proof(
     # Konten aus dem Sammelimport (CoinTracking/Blockpit): Kontoname + Herkunft des Exports
     for src in sorted(s for s in sources if s in parsers.aggregate_sources):
         lines.append(f"    - {src} ({parsers.aggregate_sources[src]})")
-    if fx_rates.used_table:
-        # Global für den Lauf, nicht pro Jahr: auch Anschaffungskosten aus Vorjahren
-        # (FiFo-Lots) können in CHF/USD gekauft worden sein.
+    # Umrechnung gilt für den ganzen Lauf (auch Lots aus Vorjahren können in CHF/USD
+    # gekauft sein), genannt aber nur, wenn eine beteiligte Quelle umrechnet
+    fx_sources = {"swissquote", "pocket"} | set(parsers.aggregate_sources)
+    fx_involved = bool(sources & fx_sources)
+    if fx_rates.used_table and fx_involved:
         lines.extend(textwrap.wrap(
             f"- Fremdwährung in EUR umgerechnet: {fx_rates.SOURCE_LABEL}, letzter "
             f"veröffentlichter Kurs am oder vor dem Kauftag (Datenstand "
             f"{fx_rates.table_range()[1].strftime('%d.%m.%Y')})",
             width=W, initial_indent="    ", subsequent_indent="      "))
-    if fx_rates.used_override:
+    if fx_rates.used_override and fx_involved:
         # Manuelle Kurse offenlegen — sonst nennt der Nachweis nur die EZB, obwohl Kurse vom Nutzer stammen
         lines.extend(textwrap.wrap(
             "- Fremdwährung in EUR umgerechnet: teils manuell erfasste Kurse (fx_cache.json)",
@@ -625,36 +627,28 @@ def generate_tax_free_proof(
     # neutraler Bezeichnung, nie mit dem Namen aus der Dateiablage
     # Direktgeschäfte (Pocket, manual) ohne eigene Wallet-Angabe sind keine Wallet:
     # ihr Bestand liegt in der Wallet, an die geliefert wurde
+    # Nur beteiligte Wallets; die Zähler über alle Vorgänge aller Jahre („Verarbeitete
+    # Transaktionen gesamt") sind seit v1.7 entfallen, sie verrieten Umfang und
+    # Folgejahre.
     kyc_wallets = sorted({t.wallet for t in kyc_transactions
                           if t.wallet not in ("*", "extern")
-                          and not (t.direct and t.wallet == t.source)},
+                          and not (t.direct and t.wallet == t.source)} & involved,
                          key=lambda w: wallet_label(w, labels))
     if kyc_wallets:
         lines.extend(textwrap.wrap(
-            "- Wallets bzw. Konten mit eigenem FiFo-Bestand: "
+            "- Beteiligte Wallets bzw. Konten (je eigener FiFo-Bestand): "
             + ", ".join(wallet_label(w, labels) for w in kyc_wallets),
             width=W, initial_indent="    ", subsequent_indent="      "))
     blank()
-    # Label bewusst neutral — das Dokument erwähnt nicht, was es nicht enthält
-    lines.append("  Verarbeitete Transaktionen gesamt:")
-    type_counts = {}
-    for tx in kyc_transactions:
-        type_counts[tx.type] = type_counts.get(tx.type, 0) + 1
-    lines.append(f"    Käufe:              {type_counts.get(TxType.BUY, 0):>5}")
-    lines.append(f"    Verkäufe:           {type_counts.get(TxType.SELL, 0):>5}")
-    lines.append(f"    Überträge (eigene): {type_counts.get(TxType.TRANSFER_IN, 0) + type_counts.get(TxType.TRANSFER_OUT, 0):>5}")
-    if type_counts.get(TxType.GIFT_OUT):
-        lines.append(f"    Unentgeltl. Übertr.:{type_counts.get(TxType.GIFT_OUT, 0):>5}")
-    lines.append(f"    Gesamt:             {len(kyc_transactions):>5}")
-    blank()
     kinds = {own[0] for own in map(own_wallet, sources) if own}
-    pair = "BitBox ↔ Broker" if kinds <= {"bitbox"} else "Wallet ↔ Broker"
+    pair = "BitBox ↔ Broker" if kinds == {"bitbox"} else "Wallet ↔ Broker"
     para(
         f"Hinweis: Überträge zwischen eigenen Wallets und Konten ({pair}) "
         "stellen hinsichtlich des übertragenen Bestands keine steuerpflichtigen "
         "Vorgänge dar und lösen keinen Gewinn aus. Sie übertragen bei walletbezogener "
         "Betrachtung die Anschaffungsdaten der abgegebenen Einheiten in die "
-        "empfangende Wallet (siehe Umbuchungen). Eine dabei in Bitcoin entrichtete "
+        + ("empfangende Wallet (siehe Umbuchungen). " if path_moves else "empfangende Wallet. ")
+        + "Eine dabei in Bitcoin entrichtete "
         "Gebühr wird als Veräußerung des Gebührenanteils aus dem Bestand der "
         "abgebenden Wallet erfasst (siehe oben)."
     )

@@ -66,7 +66,9 @@ class GoldenReports(unittest.TestCase):
             for p in reports.iterdir():
                 got = _normalize(p.read_bytes())
                 want = _normalize((GOLDEN / p.name).read_bytes())
-                if p.name.startswith("steuernachweis_"):
+                # Die Umrechnung nennt nur ein Nachweis mit beteiligter
+                # Fremdwährungsquelle (v1.7) — ohne sie steht keine Zeile da
+                if p.name.startswith("steuernachweis_") and source.search(want):
                     self.assertIn("Euro-Referenzkurse der Europäischen".encode(), got)
                     self.assertNotIn(b"fx_cache.json", got)
                     got, want = source.sub(b"", got), source.sub(b"", want)

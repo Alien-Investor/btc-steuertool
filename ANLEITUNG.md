@@ -91,18 +91,24 @@ Nützlich wenn dein Steuerberater die Daten in Excel öffnen möchte.
 
 Erzeugt ein lesbares Dokument (`reports/steuernachweis_2025.txt`) mit:
 - Deckblatt mit Ergebnis-Zusammenfassung
-- Detailnachweis für jeden Verkauf (Kaufdatum, Haltedauer in Tagen, steuerfrei/pflichtig)
-- Liste aller Käufe des Jahres
-- Erklärung der Methodik und Datenquellen
+- Detailnachweis für jeden Verkauf, auch für steuerfreie (Kaufdatum, Haltedauer in Tagen, steuerfrei/pflichtig)
+- in Bitcoin bezahlte Gebühren und Schenkungen
+- die Umbuchungen, über die die verkauften Bitcoin in die verkaufende Wallet kamen
+- Erklärung der Methodik und die Exporte, die als Beleg dienen
+
+Der Nachweis enthält nur, was das Steuerjahr betrifft. Die Käufe des Jahres, die übrigen
+Umbuchungen und die Bestände zum 31.12. stehen im Steuerreport.
 
 Dieses Dokument kann man ausdrucken und dem Steuerberater oder Finanzamt vorlegen.
 
 **Hinweis:** Die `.txt`-Datei direkt ausdrucken oder als Datei weitergeben — nicht in PDF
 konvertieren. PDF-Konverter zerstören die Spaltenausrichtung der Tabellen.
 
-**Wichtig:** Der Nachweis allein reicht nicht. Er enthält zwar die Kaufdaten, aber
-keinen Beleg dass diese Käufe wirklich stattgefunden haben. Deshalb immer zusammen
-mit den Original-CSV-Dateien der betroffenen Broker einreichen.
+**Belege:** Der Nachweis enthält zwar die Kaufdaten, belegt aber nicht, dass diese Käufe
+wirklich stattgefunden haben. Das tun die Original-CSVs der Broker, die der Nachweis unter
+„Datenquellen“ nennt. Von dir aus mitschicken musst du sie nicht. Bewahre sie aber auf: Das
+Finanzamt kann sie anfordern (§ 97 AO, BMF-Schreiben vom 06.03.2025, Rn. 101). Wer
+Rückfragen vermeiden will, legt sie gleich bei.
 
 ---
 
@@ -130,7 +136,7 @@ Alle erzeugten Dateien landen im Ordner `reports/`:
 
 ```
 reports/
-├── steuerreport_2025.txt     ← Übersichtlicher Report (für Finanzamt verwendbar)
+├── steuerreport_2025.txt     ← Vollständige Übersicht mit Käufen und Beständen (auf Anforderung)
 ├── steuernachweis_2025.txt   ← Formaler Nachweis (druckfertig, für Finanzamt)
 ├── nokyc_intern_2025.txt     ← noKYC-Käufe und -Verkäufe, eigene Buchführung (nicht beilegen)
 ├── wallet_abgleich_intern_2025.txt ← Wallet-Namen, Zuordnung der Überträge, nur für dich
@@ -162,15 +168,21 @@ Beides zusammen ergibt die vollständige Nachvollziehbarkeit.
 | `reports/steuernachweis_JAHR.txt` | Hauptdokument: Berechnung, FiFo-Nachweis, Haltedauer |
 | Original-CSV des Brokers | Originalbeleg: belegt Kauf- und Verkaufsdaten |
 | `reports/kaeufe_JAHR.csv` / `verkaeufe_JAHR.csv` | Optional: für Steuerberater der Zahlen in Excel prüfen möchte |
+| `reports/steuerreport_JAHR.txt` | Nur auf Anforderung: alle Käufe, Umbuchungen und Bestände zum 31.12. (BMF-Schreiben vom 06.03.2025, Rn. 103 f.) |
 
 Das Tool zeigt im Steuernachweis unter "Quelle" genau welcher Broker welches Lot geliefert hat.
 Waren Käufe bei mehreren Brokern beteiligt, müssen auch deren CSVs beigelegt werden.
 
-**Nicht beteiligte Broker weglassen:** Nur die CSVs der Broker beilegen, die im
-Steuernachweis unter "Quelle" in der FiFo-Zuordnung der Verkäufe auftauchen.
-CSVs anderer Broker haben keine Beleg-Funktion — der Nachweis listet die
-Jahres-Anschaffungen bereits auf. "Gesamt"-CSVs enthalten zudem Vorgänge aus
-anderen Jahren, die für diesen Nachweis keine Rolle spielen.
+**Nicht beteiligte Broker weglassen:** Nur die CSVs der Broker beilegen, die der
+Steuernachweis unter „Datenquellen“ nennt. CSVs anderer Broker belegen nichts, was im
+Nachweis steht. "Gesamt"-CSVs enthalten zudem Vorgänge aus anderen Jahren, die für diesen
+Nachweis keine Rolle spielen.
+
+**Warum steuerfreie Verkäufe im Nachweis stehen:** In die Anlage SO gehören nur Veräußerungen
+innerhalb eines Jahres nach der Anschaffung. Ab dem Steuerjahr 2026 erhält das
+Bundeszentralamt für Steuern aber von Krypto-Dienstleistern in der EU die Jahressummen deiner
+Käufe und Verkäufe, auch der steuerfreien (Kryptowerte-Steuertransparenzgesetz). Der Nachweis
+erklärt, warum diese Verkäufe nicht in der Anlage SO stehen, bevor das Finanzamt danach fragt.
 
 ### Was nicht beigelegt wird
 

@@ -154,7 +154,8 @@ Trockenproben der Release-Sperre jetzt `bash ~/security-audit-skill/btc-steuerto
 Tutorial-Video v1.6 `QhgFL80ktZI` (07.11.2026) ist auf `steuertool-guide.html` eingebettet, die Seite ist jetzt die schlanke Video-Seite (das „?“-Handbuch
 bleibt die einzige ausführliche Textquelle). Befunde aus den Faktenchecks zum Video (Handbuch-Wortlaut, Freigrenze ohne noKYC-Gewinne, Kopf und
 Summenzeile von `nokyc_intern`) liegen in `youtube-videos-automatik/btc-steuertool-guide/_befunde_handbuch.md`. Im Januar v1.7 mit den Kurstabellen
-bis 31.12. und dem Handbuch-Linktext „Video-Anleitung“ statt „Ausführliche Anleitung mit Bildern“. **Für v1.7 vorgemerkt (Nutzer 07.11.2026):** Pocket schlägt den EZB-Kurs nach dem UTC-Datum nach (`broker_pocket.py`, `date.date()`),
+bis 31.12. und dem Handbuch-Linktext „Video-Anleitung“ statt „Ausführliche Anleitung mit Bildern“. Schlanker Steuernachweis ist seit 27.11.2026
+fertig (CHANGELOG „v1.7 — in Arbeit“, Datum beim Release setzen). **Für v1.7 vorgemerkt (Nutzer 07.11.2026):** Pocket schlägt den EZB-Kurs nach dem UTC-Datum nach (`broker_pocket.py`, `date.date()`),
 Swissquote und Sammelimport nach dem deutschen Kalendertag — prüfen und angleichen (ändert Reports betroffener Nutzer, im CHANGELOG nennen).
 **Vorgemerkte Querfunde aus Schwester-Audits stehen NUR in der lokalen `QUERFUNDE.md` (gitignoriert).** Diese CLAUDE.md ist öffentlich (GitHub) — offene Schwächen des Release-Wegs gehören nie hierher.
 Diese Datei (22 KB) beim nächsten Mal unter den Richtwert bringen (Umbau mit Nutzer abgestimmt, Wortlaut beim Auslagern unverändert). Nächster Desktop-Neubau gemeinsam mit Alien Pass, Alien Notes und Sachwert-Tresor auf Electron 46 im Februar 2027, spätestens 2027-02-28
@@ -239,6 +240,10 @@ Vergleichslauf `mode="global"` an (alte Rechnung, nur für `wallet_abgleich_inte
 - **Datenschutz:** offizielle Dokumente nennen Wallets in Selbstverwahrung nur nach Art, „BitBox-Wallet (n)“, „Sparrow-Wallet (n)“
   (`models.WALLET_KINDS`/`own_wallet`, nur KYC gezählt; neue Wallet-Software dort eintragen, nie `startswith("bitbox:")` prüfen),
   Echtnamen nur in `wallet_abgleich_intern`. Fehlermeldungen nennen nur Wallets derselben Klasse.
+- **Steuernachweis = nur was das Jahr trägt (v1.7, Anlage SO, BMF Rn. 90/102):** Abgänge des Jahres (auch steuerfreie, ab 2026
+  bekommt das BZSt die Verkaufssummen von EU-Anbietern, KStTG), Umbuchungen nur auf dem Weg der abgegebenen Lots (`wallet_report.disposal_moves`,
+  jahresübergreifend), „Datenquellen“ nur beteiligte Exporte. Keine Käufe, keine Zähler über alle Jahre. Die vollständige
+  Übersicht für eine Anforderung (Rn. 101–104) ist der Steuerreport.
 - **KYC/noKYC-Sperre (Release-Audit v1.4, zwei Runden):** gleiche TX-ID zwischen JEDEM noKYC-Abgang (auch GIFT_OUT, nur Gebühr,
   teilweise verbunden) und einem KYC-Eingang bricht ab; ohne TX-ID auch ein bis 1 % kleinerer Eingang bei unbekannter Gebühr.
   Eine Quelle (außer `manual`) in beiden Klassen bricht ab. Dedup je Quelle und Klasse. Offizielle Dokumente nur für

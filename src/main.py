@@ -796,7 +796,9 @@ def _generate_report(transactions, engine, year, save_csv, nachweis, reports_dir
             fee_results=engine.fee_results,
             gift_results=engine.gift_results,
             wallet_labels=labels,
-            moves=moves,
+            # alle Jahre: der Nachweis zeigt die Umbuchungen der abgegebenen
+            # Einheiten auch dann, wenn sie in einem Vorjahr lagen
+            moves=wallet_report.move_rows(engine),
         )
         print(f"  Nachweis gespeichert: {nachweis_path}")
 

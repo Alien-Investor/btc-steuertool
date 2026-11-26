@@ -443,8 +443,8 @@
         <h2>5 · Die Ergebnisse</h2>
         <p>Pro Steuerjahr gibt es mehrere Dokumente, umschaltbar über die Tabs:</p>
         <ul>
-          <li><strong>Steuerreport:</strong> Käufe, Veräußerungen mit FiFo-Zuordnung, Haltefristen, Zusammenfassung mit Freigrenzen-Check. Fürs Finanzamt.</li>
-          <li><strong>Steuernachweis:</strong> formaler, druckfertiger Nachweis für Steuererklärung oder Steuerberater. Fürs Finanzamt.</li>
+          <li><strong>Steuerreport:</strong> die vollständige Übersicht: Käufe, Veräußerungen mit FiFo-Zuordnung, Haltefristen, alle Umbuchungen, Bestände zum 31.12., Zusammenfassung mit Freigrenzen-Check. Fürs Finanzamt nur, wenn es Unterlagen anfordert.</li>
+          <li><strong>Steuernachweis:</strong> formaler, druckfertiger Nachweis für Steuererklärung oder Steuerberater. Er enthält nur, was das Steuerjahr betrifft: alle Veräußerungen (auch steuerfreie), Gebühren in Bitcoin, Schenkungen und die Umbuchungen der dabei abgegebenen Bitcoin. Fürs Finanzamt.</li>
           <li><strong>Käufe / Verkäufe (CSV):</strong> Tabellen für Excel oder LibreOffice. Optional.</li>
           <li><strong>⚠ noKYC intern:</strong> deine private Übersicht der noKYC-Bestände. Niemals weitergeben.</li>
           <li><strong>⚠ Wallet-Abgleich intern:</strong> deine Wallets mit echten Namen, die Zuordnung aller Überträge, offene Punkte und der Vergleich zur früheren gemeinsamen Rechnung. Niemals weitergeben.</li>
@@ -453,7 +453,7 @@
 
         <h2>6 · Speichern</h2>
         <p>Mit den Knöpfen unter der Report-Ansicht speicherst du das angezeigte Dokument einzeln oder alle Dokumente als ZIP. Interne Dateien liegen im ZIP im Ordner <code>INTERN-NICHT-WEITERGEBEN</code>.</p>
-        <p>Fürs Finanzamt zählen der <strong>Steuernachweis</strong> (<code>steuernachweis_JAHR.txt</code>) und die Original-CSVs deiner Broker als Beleg. Der Nachweis zeigt unter „Quelle“, welcher Broker welches Lot geliefert hat.</p>
+        <p>Fürs Finanzamt zählen der <strong>Steuernachweis</strong> (<code>steuernachweis_JAHR.txt</code>) und als Beleg die Original-CSVs der Broker, die er unter „Datenquellen“ nennt. Die CSVs musst du nicht von dir aus mitschicken. Bewahre sie aber auf: Das Finanzamt kann sie anfordern. Fordert es mehr an, etwa alle Käufe oder die Bestände zum 31.12., gibt der Steuerreport die vollständige Übersicht. Was es dann fragt, musst du vollständig und wahrheitsgemäß beantworten, auch zu noKYC-Beständen.</p>
 
         <h2>Häufige Fragen</h2>
         <p><strong>Käufe in CHF oder USD (Swissquote, Pocket)?</strong><br>Die App rechnet sie mit dem EZB-Referenzkurs des Kauftags in EUR um (Wochenende/Feiertag: letzter Kurs davor). Die Kurstabelle liegt in der App, es wird kein Kursdienst angefragt. Liegt ein Kauf nach dem Datenstand der Tabelle, bricht die App mit einer Erklärung ab, statt einen alten Kurs zu nehmen.</p>
@@ -500,8 +500,8 @@
         <h2>5 · The results</h2>
         <p>Each tax year has several documents, switchable via the tabs. <strong>The reports are in German</strong>, since they are made for the German tax office:</p>
         <ul>
-          <li><strong>Steuerreport:</strong> purchases, disposals with FiFo matching, holding periods, summary with exemption-limit check. For the tax office.</li>
-          <li><strong>Steuernachweis:</strong> formal, print-ready statement for your tax return or tax advisor. For the tax office.</li>
+          <li><strong>Steuerreport:</strong> the complete overview: purchases, disposals with FiFo matching, holding periods, all transfers, holdings on 31 December, summary with exemption-limit check. For the tax office only if it requests documents.</li>
+          <li><strong>Steuernachweis:</strong> formal, print-ready statement for your tax return or tax advisor. It contains only what concerns the tax year: all disposals (tax-free ones too), fees paid in bitcoin, gifts and the transfers of the bitcoin given up in them. For the tax office.</li>
           <li><strong>Purchases / sales (CSV):</strong> tables for Excel or LibreOffice. Optional.</li>
           <li><strong>⚠ noKYC intern:</strong> your private overview of noKYC holdings. Never hand it over.</li>
           <li><strong>⚠ Wallet check internal:</strong> your wallets with their real names, the matching of all transfers, open items and the comparison with the former pooled calculation. Never hand it over.</li>
@@ -510,7 +510,7 @@
 
         <h2>6 · Save</h2>
         <p>The buttons below the report view save the displayed document on its own or all documents as a ZIP. Internal files sit in the ZIP folder <code>INTERN-NICHT-WEITERGEBEN</code> ("internal, do not pass on").</p>
-        <p>For the tax office, what counts is the <strong>Steuernachweis</strong> (<code>steuernachweis_YEAR.txt</code>) plus your brokers' original CSVs as evidence. Under "Quelle" the statement shows which broker supplied which lot.</p>
+        <p>For the tax office, what counts is the <strong>Steuernachweis</strong> (<code>steuernachweis_YEAR.txt</code>) plus, as evidence, the original CSVs of the brokers it lists under "Datenquellen". You do not have to send the CSVs on your own initiative, but keep them: the tax office can request them. If it asks for more, such as all purchases or the holdings on 31 December, the Steuerreport gives the complete overview. Whatever it then asks, you must answer completely and truthfully, noKYC holdings included.</p>
 
         <h2>Frequently asked</h2>
         <p><strong>Purchases in CHF or USD (Swissquote, Pocket)?</strong><br>The app converts them to EUR at the ECB reference rate of the purchase day (weekend/holiday: last rate before). The rate table ships with the app; no rate service is queried. If a purchase lies after the table's data date, the app stops with an explanation instead of using an old rate.</p>

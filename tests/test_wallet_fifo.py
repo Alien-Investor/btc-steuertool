@@ -722,9 +722,80 @@ class WalletReportPrivacyTest(unittest.TestCase):
                     self.assertNotIn(leak, text, f"{leak} in {name}")
             nachweis = (reports / "steuernachweis_2024.txt").read_text(encoding="utf-8")
             self.assertIn("walletbezogen", nachweis)
-            self.assertIn("UMBUCHUNGEN ZWISCHEN EIGENEN WALLETS 2024", nachweis)
+            self.assertIn("UMBUCHUNGEN DER ABGEGEBENEN EINHEITEN", nachweis)
             abgleich = (reports / "wallet_abgleich_intern_2024.txt").read_text(encoding="utf-8")
             self.assertIn("wallet1", abgleich)
+
+
+class SlimProofTest(unittest.TestCase):
+    """v1.7: Der Steuernachweis zeigt nur, was die Erklärung des Jahres trägt (Anlage SO,
+    BMF 06.03.2025 Rn. 90, 102). Käufe, übrige Umbuchungen und Bestände stehen im
+    Steuerreport (Vorlage auf Anforderung, Rn. 101–104)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from tests.test_golden import _examples_copy, _run
+        cls._tmp = tempfile.TemporaryDirectory()
+        reports = _run(_examples_copy(cls._tmp.name))
+        cls.docs = {p.name: p.read_text(encoding="utf-8") for p in reports.iterdir()}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_proof_without_purchases_counts_and_uninvolved_sources(self):
+        for year in (2022, 2023, 2024):
+            text = self.docs[f"steuernachweis_{year}.txt"]
+            with self.subTest(year=year):
+                self.assertNotIn("ANSCHAFFUNGEN", text)
+                self.assertNotIn("Verarbeitete Transaktionen", text)
+                # Strike und Pocket: Käufe ab 2024, aus ihnen wurde nie veräußert
+                self.assertNotIn("Strike", text)
+                self.assertNotIn("Pocket", text)
+                self.assertNotIn("strike", text)
+                self.assertNotIn("pocket", text)
+
+    def test_proof_moves_follow_the_disposed_units(self):
+        text = self.docs["steuernachweis_2024.txt"]
+        # Vorjahres-Umbuchung, über die das verkaufte 21bitcoin-Lot in die BitBox kam
+        self.assertIn("2022-05-02 21bitcoin         BitBox-Wallet", text)
+        self.assertIn("2024-08-31 BitBox-Wallet     bison", text)
+        # Jahr ohne Abgang: kein Umbuchungs-Abschnitt, keine Belege
+        self.assertNotIn("UMBUCHUNGEN", self.docs["steuernachweis_2023.txt"])
+        self.assertIn("keine Datenquellen aufgeführt", self.docs["steuernachweis_2023.txt"])
+
+    def test_tax_report_stays_complete(self):
+        text = self.docs["steuerreport_2024.txt"]
+        self.assertIn("KÄUFE", text)
+        self.assertIn("strike", text)
+        self.assertIn("VERBLEIBENDE BTC-BESTÄNDE", text)
+
+    def test_disposal_moves_chain(self):
+        from types import SimpleNamespace as NS
+        from src.models import Lot
+        from src.wallet_report import MoveRow, disposal_moves
+        t0 = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        k1 = datetime(2022, 1, 1, tzinfo=timezone.utc)
+        k2 = datetime(2023, 1, 1, tzinfo=timezone.utc)
+
+        def lot(when, source):
+            return Lot(when, D("0.1"), D("1"), source, "")
+
+        def move(days, src, dst, lots):
+            return MoveRow(t0 + timedelta(days=days), src, dst, D("0.1"), lots, "betrag", None, False)
+
+        rows = [
+            move(0, "a", "b", [lot(k1, "a")]),            # erste Station
+            move(1, "x", "b", [lot(k2, "x")]),            # anderes Lot → fällt weg
+            move(2, "b", "c", [lot(k1, "a")]),            # zweite Station
+            move(9, "z", "c", [lot(k1, "a")]),            # nach dem Verkauf → fällt weg
+        ]
+        sale = NS(sell_tx=NS(date=t0 + timedelta(days=5)),
+                  matches=[NS(lot_wallet="c", lot_purchase_date=k1, lot_source="a")])
+        kept = disposal_moves(rows, [sale])
+        self.assertEqual([(r.src, r.dst) for r in kept], [("a", "b"), ("b", "c")])
+        self.assertEqual(disposal_moves(rows, []), [])
 
 
 def de_year(dt):
