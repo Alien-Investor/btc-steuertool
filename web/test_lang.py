@@ -11,6 +11,12 @@ def check(name, cond, extra=""):
     if not cond:
         failures.append(name)
 
+def zurueck(page):
+    """Text des Zurück-Links ohne Pfeil, aber nur, wenn der Pfeil als eigenes SVG davorsteht (seit v1.7 kein „←“-Zeichen mehr)."""
+    if page.locator('#back-link svg.ai-ico[data-zeichen="←"]').count() != 1:
+        return None
+    return page.inner_text("#back-link").strip().lower()
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page()
@@ -18,7 +24,7 @@ with sync_playwright() as p:
     # 1) Vollversion, Default = DE
     page.goto("http://localhost:8741/index.html")
     print("Vollversion DE (Default):")
-    check("Back-Link = '← Zentrale'", page.inner_text("#back-link").strip().lower() == "← zentrale", page.inner_text("#back-link"))
+    check("Back-Link = Pfeil + 'Zentrale'", zurueck(page) == "zentrale", page.inner_text("#back-link"))
     check("Lang-Button zeigt EN", page.inner_text("#lang-toggle").strip() == "EN")
     check("btn-run deutsch", "berechnen" in page.inner_text("#btn-run").lower())
     check("html lang=de", page.get_attribute("html", "lang") == "de")
@@ -30,7 +36,7 @@ with sync_playwright() as p:
     # 2) Toggle auf EN
     page.click("#lang-toggle")
     print("Nach Toggle (EN):")
-    check("Back-Link = '← HQ'", page.inner_text("#back-link").strip() == "← HQ", page.inner_text("#back-link"))
+    check("Back-Link = Pfeil + 'HQ'", zurueck(page) == "hq", page.inner_text("#back-link"))
     check("Back-Href = /en/", page.get_attribute("#back-link", "href") == "https://alien-investor.org/en/")
     check("Handbuch-Knopf heißt Guide", page.get_attribute("#help-btn", "title") == "Guide")
     page.click("#help-btn")
@@ -48,12 +54,12 @@ with sync_playwright() as p:
     # 3) localStorage-Persistenz bei Reload
     page.reload()
     print("Nach Reload (localStorage):")
-    check("EN bleibt aktiv", page.inner_text("#back-link").strip() == "← HQ")
+    check("EN bleibt aktiv", zurueck(page) == "hq")
 
     # 4) ?lang=de überschreibt localStorage
     page.goto("http://localhost:8741/index.html?lang=de")
     print("?lang=de-Override:")
-    check("Back-Link = '← Zentrale'", page.inner_text("#back-link").strip().lower() == "← zentrale")
+    check("Back-Link = Pfeil + 'Zentrale'", zurueck(page) == "zentrale")
 
     # 5) Beispieldaten-Lauf auf EN: Dropzone, Button, kompletter Lauf, Tab-Labels
     page.goto("http://localhost:8741/index.html?lang=en")

@@ -22,6 +22,9 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   Zeit (Sommerzeit: 2 Uhr) bekam den Kurs des Vortags. Betroffene Beträge ändern sich um den Kursunterschied zwischen beiden Tagen.
 - **Handbuch:** Steuerreport und Steuernachweis neu beschrieben, dazu was du von dir aus mitschicken musst und was nur auf
   Anforderung.
+- **Eigene Symbole statt Schriftzeichen:** Pfeile, Haken, Warnzeichen und Download-Pfeile sind jetzt eigene Grafiken in
+  Textfarbe. Ältere Samsung-Geräte zeigten Zeichen wie → ← ✓ ⚠ ⬇ als bunte Emoji-Kacheln. In der Auswahl des Dateityps
+  steht bei nicht erkannten Dateien kein ✗ mehr vor dem Text, die rote Markierung bleibt.
 
 ## v1.6 — 2026-11-07
 - **Kurstabellen bis 06.11.2026:** BTC/EUR-Tagesschlusskurse (Bitstamp) für in BTC bezahlte Gebühren, vorher bis 14.08.2026, und

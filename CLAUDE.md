@@ -114,6 +114,8 @@ Regeln:
 - Neon-Scrollbalken (`::-webkit-scrollbar`) nur unter `@media (hover:hover) and (pointer:fine)` — Touch (APK) behält den
   System-Overlay-Balken (v1.5, Kit `app-theme.css`). Messung in `web/test_audit.py` ohne `--hide-scrollbars`, echte Hülle in `harness.cjs`.
 - Nicht erkannte Dateien sperren die Berechnung; `BLOCKING_TYPES` ist die einzige Liste.
+- Symbole (seit v1.7): Das Inline-Skript im `<head>` ersetzt `→ ← ✓ ✕ ✗ ⚠ ⬇ ⬡` beim Anzeigen durch SVG (Muster `icons.js` der
+  Live-Tools), CSS-`content` nur als SVG-Maske. Neues Symbol dort eintragen; in `<option>`, `title` und `<title>` keine Symbole.
 - Bug-Report ohne Dateinamen und ohne URL. Support nur Technik/Format, nie Steuerfragen. Die optionale Diagnose schwärzt
   ausschließlich `src/diagnose.py` (Python, eine Stelle; GUI liefert nur Rohangaben, noKYC-fähige Typen nur gezählt;
   erste Zeile unbekannter Dateien nur als Struktur über eine Positivliste von Spaltenwörtern; Meldungen nur mit Wörtern

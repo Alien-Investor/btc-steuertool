@@ -8,9 +8,65 @@
   <script>(function(){const t=localStorage.getItem('alien-theme');if(t==='soft')document.documentElement.setAttribute('data-theme','soft');
     // App-Fassung (Flatpak-Hülle oder Android/Capacitor): Kopf wie die anderen Alien-Apps statt Website-Leiste
     const C=window.Capacitor;if(window.AlienDesktop||(C&&C.isNativePlatform&&C.isNativePlatform()))document.documentElement.classList.add('app');})();</script>
+  <script>
+  /* Eigene SVG-Symbole statt Schriftzeichen (seit 06.12.2026, v1.7). Alte Samsung-Geräte zeichnen auch → ← ✓ ⚠ ⬇ als bunte
+     Emoji-Kacheln. Die Zeichen bleiben in Markup und i18n-Texten, dieses Skript ersetzt sie beim Anzeigen durch ein Inline-SVG
+     in Textfarbe, auch in später eingefügtem Inhalt. Muster und Formen wie icons.js der Live-Tools (alien-analyzer-v2).
+     Nicht ersetzt: <title>, title-Tooltips, <option>, Eingabefelder; dort keine Symbole verwenden.
+     Stil .ai-ico steht im Stilblock oben (kein zur Laufzeit erzeugtes CSS, test_audit.py). */
+  (function () {
+    function strich(d, w) { return '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
+    function flaeche(d) { return '<path d="' + d + '" fill="currentColor"/>'; }
+    var X = strich('M6 6l12 12M18 6 6 18', 2.2);
+    var ICONS = {
+      '→': strich('M5 12h14M13 6l6 6-6 6'),
+      '←': strich('M19 12H5M11 18l-6-6 6-6'),
+      '✓': strich('M4.5 12.5l5 5 10-11', 2.4),
+      '✕': X, '✗': X,
+      '⚠': strich('M12 3.5 21.5 20h-19z') + strich('M12 10v4') + flaeche('M10.75 16.9a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0-2.5 0z'),
+      '⬇': strich('M12 3.5v11M7 10l5 5 5-5') + strich('M4.5 19.5h15'),
+      '⬡': strich('M12 2.8 20 7.4v9.2L12 21.2 4 16.6V7.4z', 1.6)
+    };
+    var ZEICHEN = Object.keys(ICONS).join('|'), SUCHE = new RegExp('(' + ZEICHEN + ')️?', 'gu'), TREFFER = new RegExp(ZEICHEN, 'u');
+    var AUSLASSEN = /^(SCRIPT|STYLE|TITLE|TEXTAREA|OPTION|NOSCRIPT)$/, vorlagen = {};
+    function svg(z) {
+      if (!vorlagen[z]) {
+        var box = document.createElement('div');
+        box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="ai-ico" aria-hidden="true" focusable="false" data-zeichen="' + z + '">' + ICONS[z] + '</svg>';
+        vorlagen[z] = box.firstChild;
+      }
+      return vorlagen[z].cloneNode(true);
+    }
+    function ersetze(text) {
+      var el = text.parentNode;
+      if (!el || el.nodeType !== 1 || AUSLASSEN.test(el.nodeName) || el.closest('svg') || !TREFFER.test(text.data)) return;
+      var s = text.data, frag = document.createDocumentFragment(), rest = 0, m;
+      SUCHE.lastIndex = 0;
+      while ((m = SUCHE.exec(s))) {
+        if (m.index > rest) frag.appendChild(document.createTextNode(s.slice(rest, m.index)));
+        frag.appendChild(svg(m[1])); rest = m.index + m[0].length;
+      }
+      if (rest < s.length) frag.appendChild(document.createTextNode(s.slice(rest)));
+      el.replaceChild(frag, text);
+    }
+    function durchlaufe(k) {
+      if (k.nodeType === 3) return ersetze(k);
+      if (k.nodeType !== 1 || AUSLASSEN.test(k.nodeName)) return;
+      var tw = document.createTreeWalker(k, NodeFilter.SHOW_TEXT), liste = [], n;
+      while ((n = tw.nextNode())) if (TREFFER.test(n.data)) liste.push(n);
+      liste.forEach(ersetze);
+    }
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) { if (m.type === 'characterData') ersetze(m.target); else m.addedNodes.forEach(durchlaufe); });
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    document.addEventListener('DOMContentLoaded', function () { durchlaufe(document.body); });
+  })();
+  </script>
   <!-- Selbst gehostet — kein Google-Fonts-CDN (Privacy) -->
   <link href="vendor/fonts/fonts.css" rel="stylesheet">
   <style>
+    /* Eigene SVG-Symbole (Skript im <head>), seit v1.7 */
+    .ai-ico { display:inline-block; width:1em; height:1em; vertical-align:-.14em; flex-shrink:0; overflow:visible; }
     :root {
       --neon: #00ffcc;
       --neon-dim: rgba(0,255,204,0.15);
@@ -162,7 +218,7 @@
 
     /* ── PRIVACY STRIP ── */
     .privacy-strip { display:flex; flex-wrap:wrap; gap:8px 24px; justify-content:center; font-size:.78rem; color:var(--text-mid); }
-    .privacy-strip span::before { content:'▸ '; color:var(--neon); }
+    .privacy-strip span::before { content:''; display:inline-block; width:.7em; height:.7em; margin-right:.35em; vertical-align:-.05em; background:var(--neon); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6.5v11l8-5.5z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6.5v11l8-5.5z'/%3E%3C/svg%3E") center/contain no-repeat; }
 
     /* ── DROPZONE ── */
     .dropzone {
@@ -273,8 +329,8 @@
     .bug-pick { position:relative; }
     .bug-pick-btn { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; cursor:pointer; }
     .bug-pick-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .bug-pick-btn::after { content:'▾'; color:var(--neon-mid); flex-shrink:0; }
-    .bug-pick.open .bug-pick-btn::after { content:'▴'; }
+    .bug-pick-btn::after { content:''; width:.8em; height:.8em; background:var(--neon-mid); flex-shrink:0; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 9h11L12 17z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 9h11L12 17z'/%3E%3C/svg%3E") center/contain no-repeat; }
+    .bug-pick.open .bug-pick-btn::after { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 15h11L12 7z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 15h11L12 7z'/%3E%3C/svg%3E") center/contain no-repeat; }
     .bug-menu { position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:5; max-height:240px; overflow-y:auto;
       background:var(--card-bg); border:1px solid var(--neon-mid); border-radius:3px; padding:6px 0; box-shadow:0 8px 24px rgba(0,0,0,.6); }
     .bug-opt { display:flex; align-items:center; gap:10px; padding:6px 14px; font-size:.78rem; color:var(--text-mid); cursor:pointer; letter-spacing:1px; }
@@ -787,8 +843,8 @@
           zuordnung:    'Übertrags-Zuordnung',
           fxcache:      'fx_cache.json (Kurse)',
           ignore:       'Ignorieren',
-          manual_ambig: '✗ Käufe oder Verkäufe? — bitte wählen',
-          unknown:      '✗ Nicht erkannt — bitte wählen',
+          manual_ambig: 'Käufe oder Verkäufe? — bitte wählen',
+          unknown:      'Nicht erkannt — bitte wählen',
         },
         docLabels: {
           'steuerreport_':   'Steuerreport',
@@ -934,8 +990,8 @@
           zuordnung:    'Transfer assignment',
           fxcache:      'fx_cache.json (FX rates)',
           ignore:       'Ignore',
-          manual_ambig: '✗ Buys or sells? — please choose',
-          unknown:      '✗ Not recognized — please choose',
+          manual_ambig: 'Buys or sells? — please choose',
+          unknown:      'Not recognized — please choose',
         },
         docLabels: {
           'steuerreport_':   'Tax report',
