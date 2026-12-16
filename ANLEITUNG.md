@@ -139,7 +139,7 @@ reports/
 ├── steuerreport_2025.txt     ← Vollständige Übersicht mit Käufen und Beständen (auf Anforderung)
 ├── steuernachweis_2025.txt   ← Formaler Nachweis (druckfertig, für Finanzamt)
 ├── nokyc_intern_2025.txt     ← noKYC-Käufe und -Verkäufe, eigene Buchführung (nicht beilegen)
-├── wallet_abgleich_intern_2025.txt ← Wallet-Namen, Zuordnung der Überträge, nur für dich
+├── wallet_abgleich_intern_2025.txt ← Wallet-Namen, Zuordnung der Überträge, nicht ungefragt weitergeben
 ├── kaeufe_2025.csv           ← Käufe als Tabelle (für Excel)
 └── verkaeufe_2025.csv        ← Verkäufe mit FiFo-Details (für Excel)
 ```
@@ -149,7 +149,7 @@ Sie ist für deine eigene Buchführung und gehört nicht in die Belegkette des o
 Nachweises. Steuerpflichtige Gewinne aus noKYC-Verkäufen stehen dort und zählen für die
 Steuererklärung trotzdem mit (siehe „Zur Rechtslage“ im Abschnitt noKYC-Käufe).
 
-`wallet_abgleich_intern_YYYY.txt` ist ebenfalls nur für dich: Sie nennt deine Wallets mit
+`wallet_abgleich_intern_YYYY.txt` ist ebenfalls intern und geht nicht ungefragt weiter: Sie nennt deine Wallets mit
 echten Namen (Dateinamen der BitBox-Exporte), listet alle Übertrags-Zuordnungen und offenen
 Punkte und vergleicht die walletbezogene Rechnung mit der früheren gemeinsamen Rechnung über
 alle Wallets. In den offiziellen Dokumenten heißt deine Wallet nur „BitBox-Wallet“, bei
@@ -193,7 +193,7 @@ Unterlagen an (Mitwirkungspflicht), gilt das für alle deine Bestände und Walle
 | Datei | Warum nicht |
 |-------|-------------|
 | `reports/nokyc_intern_JAHR.txt` | Interne noKYC-Übersicht für die eigene Buchführung — steuerpflichtige Gewinne daraus zählen trotzdem mit |
-| `reports/wallet_abgleich_intern_JAHR.txt` | Echte Wallet-Namen und Vergleichsrechnung, nur für dich |
+| `reports/wallet_abgleich_intern_JAHR.txt` | Echte Wallet-Namen und Vergleichsrechnung, nicht ungefragt beilegen |
 | BitBox-CSVs (`bitbox/`) | Selbst erstellte Exporte, keine Fremdbelege. Die Belegkette besteht aus den Broker-CSVs. |
 | `Broker/bisq*.csv` und `manual_buys.csv` | noKYC-Quellen für die interne Buchführung (mit `kyc=ja` erfasste Käufe stehen im offiziellen Nachweis, Beleg ist dann der Export des Brokers) |
 | `fx_cache.json` und Quellcode | Technische Dateien, für das Finanzamt irrelevant |

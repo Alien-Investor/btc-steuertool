@@ -414,7 +414,7 @@ def load_all_transactions(data_dir: Path):
         nokyc_txs = _dedup_files(per_file, "BitBox noKYC", internal=True)
         if nokyc_txs:
             transactions.extend(nokyc_txs)
-            print(f"  → {len(nokyc_txs)} noKYC-Wallet-Transaktionen (intern, nicht für Finanzamt)")
+            print(f"  → {len(nokyc_txs)} noKYC-Wallet-Transaktionen (intern, nicht im Finanzamt-Report)")
 
     # Weitere Wallet-Software (v1.4): Sparrow, Electrum, Trezor Suite, Ledger Live —
     # wallets/*.csv (KYC) und wallets/nokyc/*.csv, Programm wird an der Kopfzeile erkannt
@@ -774,7 +774,7 @@ def _generate_report(transactions, engine, year, save_csv, nachweis, reports_dir
     if nokyc_text:
         nokyc_path = reports_dir / f"nokyc_intern_{year_label}.txt"
         nokyc_path.write_text(nokyc_text, encoding="utf-8")
-        print(f"  noKYC intern:       {nokyc_path}  ← NUR INTERN, nicht für Finanzamt")
+        print(f"  noKYC intern:       {nokyc_path}  ← INTERN, nicht ungefragt weitergeben")
 
     # Wallet-Abgleich (echte Wallet-Namen, Vergleich zur gemeinsamen Rechnung)
     comparison = getattr(engine, "comparison", None)
@@ -782,7 +782,7 @@ def _generate_report(transactions, engine, year, save_csv, nachweis, reports_dir
         abgleich_path = reports_dir / f"wallet_abgleich_intern_{year}.txt"
         abgleich_path.write_text(
             wallet_report.internal_report(engine, comparison, transactions, year), encoding="utf-8")
-        print(f"  Wallet-Abgleich:    {abgleich_path}  ← NUR INTERN, nicht für Finanzamt")
+        print(f"  Wallet-Abgleich:    {abgleich_path}  ← INTERN, nicht ungefragt weitergeben")
 
     if nachweis and year and official:
         nachweis_path = reports_dir / f"steuernachweis_{year}.txt"

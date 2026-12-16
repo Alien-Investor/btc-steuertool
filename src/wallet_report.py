@@ -167,15 +167,15 @@ def _year_totals(engine, year: int, no_kyc: bool) -> tuple[Decimal, Decimal, Dec
 
 
 def internal_report(engine, compare, transactions: list[Transaction], year: int) -> str:
-    """wallet_abgleich_intern_JJJJ.txt — NICHT für Finanzamt/Steuerberater."""
+    """wallet_abgleich_intern_JJJJ.txt — intern, nicht ungefragt weitergeben (BMF Rn. 103/104: auf Anforderung)."""
     from .tax_report import _freigrenze   # spät, kein Zyklus
     lines = ["=" * 72,
-             "  !! INTERN — NICHT FÜR FINANZAMT BESTIMMT !!",
+             "  !! INTERN — NICHT UNGEFRAGT WEITERGEBEN !!",
              "",
              f"  Wallet-Abgleich {year}: walletbezogene FiFo-Rechnung (BMF 06.03.2025",
              "  Rn. 62) mit echten Wallet-Namen, Vergleich zur früheren gemeinsamen",
              "  Rechnung über alle Wallets und alle offenen Zuordnungen.",
-             "  Enthält Wallet-Namen und ggf. noKYC-Angaben — NICHT weitergeben.",
+             "  Enthält Wallet-Namen und ggf. noKYC-Angaben.",
              "=" * 72]
 
     lines += ["", "VERGLEICH: WALLETBEZOGEN (Reports) ↔ GEMEINSAM (bis Oktober 2026)", "-" * 72,

@@ -26,6 +26,8 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   vier Fällen (vorher „egal“), das System-Log zeigt die Zahl der Transaktionen je Wallet und Broker und die Steuerreports
   (vorher „jede Transaktion“), und die Freigrenze gilt für KYC- und noKYC-Verkäufe zusammen. Das Handbuch sagt jetzt auch, welche
   Regeln zum walletbezogenen FiFo im BMF-Schreiben stehen und was Auslegung ist.
+- **Wallet-Abgleich:** Im Kopf steht jetzt „nicht ungefragt weitergeben“ statt „nicht für Finanzamt bestimmt“, wie bei „noKYC
+  intern“. Das Finanzamt kann Umbuchungen und Bestände anfordern.
 - **CoinTracking/Blockpit mit „nokyc“ im Dateinamen** stuft die App jetzt als noKYC ein, wie bei den Wallet-Exporten und im CLI.
   Vorher galt die Datei als KYC: Wer das Auswahlfeld nicht umstellte, bekam diese Vorgänge in den Steuerreport und, bei einem Abgang
   im Jahr, in den Steuernachweis. Konten mit Namen wie Bisq oder RoboSats erkannte die App schon vorher.
