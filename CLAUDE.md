@@ -158,9 +158,8 @@ Brücke nur `SaveFile` (Android-Speichern-Dialog), Weiche `DROID` in `web/index.
 GitHub, Download-Seite, Zap Store `@1.6` (Relay geprüft), Web, Website (DE/EN); 1.5 vom Server gelöscht. Gerätetest APK und Flatpak je 20/20 Reports byte-gleich zur CLI (großer Datensatz `gross/`).
 Trockenproben der Release-Sperre jetzt `bash ~/security-audit-skill/btc-steuertool-public/run-3/sperre/alle.sh` (datumsunabhängig, Version im Pfad).
 Tutorial-Video v1.6 `QhgFL80ktZI` (07.11.2026) ist auf `steuertool-guide.html` eingebettet, die Seite ist jetzt die schlanke Video-Seite (das „?“-Handbuch
-bleibt die einzige ausführliche Textquelle). Offene Befunde aus den Faktenchecks zum Video (Handbuch-Wortlaut DE/EN, README, Hinweisleiste,
-Website-Seiten) liegen in `youtube-videos-automatik/btc-steuertool-guide/_befunde_handbuch.md` — nächster Schritt: Handbuch-Durchgang in eigener
-Sitzung mit einem Faktencheck. Im Januar v1.7 mit den Kurstabellen bis 31.12. Schlanker Steuernachweis, gemeinsame Freigrenze in `nokyc_intern`
+bleibt die einzige ausführliche Textquelle). Handbuch-Durchgang DE/EN mit Faktencheck am 16.12.2026 erledigt; offen sind nur noch die Website-Punkte
+und der Kopf des Wallet-Abgleichs (`youtube-videos-automatik/btc-steuertool-guide/_befunde_handbuch.md`). Im Januar v1.7 mit den Kurstabellen bis 31.12. Schlanker Steuernachweis, gemeinsame Freigrenze in `nokyc_intern`
 und Pocket-Kurs nach deutschem Kalendertag sind seit 27.11.2026 fertig (CHANGELOG „v1.7 — in Arbeit“, Datum beim Release setzen).
 **Vorgemerkte Querfunde aus Schwester-Audits stehen NUR in der lokalen `QUERFUNDE.md` (gitignoriert).** Diese CLAUDE.md ist öffentlich (GitHub) — offene Schwächen des Release-Wegs gehören nie hierher.
 Diese Datei (22 KB) beim nächsten Mal unter den Richtwert bringen (Umbau mit Nutzer abgestimmt, Wortlaut beim Auslagern unverändert). Nächster Desktop-Neubau gemeinsam mit Alien Pass, Alien Notes und Sachwert-Tresor auf Electron 46 im Februar 2027, spätestens 2027-02-28

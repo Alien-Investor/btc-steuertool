@@ -11,10 +11,11 @@ steuerrelevante Jahresberichte für das deutsche Finanzamt.
   Börsenkonto ist ein eigener Bestand; bei Überträgen zwischen eigenen Wallets wandern
   Anschaffungsdatum und -kosten mit. Haltefrist von einem Jahr (§ 23 Abs. 1 Nr. 2 EStG i.V.m.
   §§ 187 Abs. 1, 188 Abs. 2 BGB) — steuerfrei / steuerpflichtig je Lot
-- **Überträge automatisch zugeordnet** (Transaktions-ID, sonst Betrag und Zeit in ±48 h), Sonderfälle
-  über `transfer_zuordnung.csv`; Abgänge ohne Gegenstück werden gemeldet, nie still als Verkauf gebucht.
+- **Überträge automatisch zugeordnet** (Transaktions-ID, sonst Betrag und Zeit in ±48 h, Lieferungen nach einem
+  Kauf über Pocket, Bisq oder `manual_buys.csv` bis 30 Tage), Sonderfälle über `transfer_zuordnung.csv`;
+  Abgänge ohne Gegenstück werden gemeldet, nie still als Verkauf gebucht.
   Interner Wallet-Abgleich `wallet_abgleich_intern_*.txt` (echte Wallet-Namen, Vergleich zur
-  gemeinsamen Rechnung) — nie für das Finanzamt
+  gemeinsamen Rechnung) — nicht ungefragt beilegen
 - Freigrenze automatisch berücksichtigt (600 EUR bis 2023 / 1.000 EUR ab 2024;
   steuerfrei bleibt nur ein Gesamtgewinn **unter** der Grenze, § 23 Abs. 3 EStG)
 - **Kein stiller Datenverlust:** Zeilen, die ein Parser nicht verarbeiten kann
@@ -32,7 +33,7 @@ steuerrelevante Jahresberichte für das deutsche Finanzamt.
   Coldcard und Jade auch über Electrum
 - **noKYC-Käufe** via Bisq-CSV-Direktimport (`Broker/bisq.csv`) oder manuell via `manual_buys.csv`
 - **noKYC strikt getrennt** — erscheint nie in `steuerreport_*.txt` oder `steuernachweis_*.txt`, sondern nur in der separaten `nokyc_intern_*.txt` (mit Warnhinweis)
-- **Private Verkäufe** via `manual_sales.csv` — für P2P-Verkäufe ohne Broker
+- **Private Verkäufe** und Zahlungen mit Bitcoin via `manual_sales.csv`
 - Historische Wechselkurse für USD/CHF-Käufe (Swissquote, Pocket): EZB-Referenzkurse,
   gebündelt unter `src/data/ecb_eur_daily.csv` — das Tool braucht keine Internetverbindung
 - Formaler Steuernachweis für Steuerberater und Finanzamt (`--nachweis`)
@@ -57,7 +58,7 @@ mkdir -p bitbox Broker
 # Broker/*.csv           ← Broker-Exporte
 # Broker/bisq.csv        ← optional: Bisq-Export (direkt aus Bisq exportieren)
 # manual_buys.csv        ← optional: noKYC-Käufe manuell (Robosats, P2P, Bargeld)
-# manual_sales.csv       ← optional: private P2P-Verkäufe
+# manual_sales.csv       ← optional: private Verkäufe, Zahlungen mit Bitcoin
 
 # Report für ein Jahr
 .venv/bin/python src/main.py --year 2024       # Mac/Linux
@@ -72,7 +73,8 @@ mkdir -p bitbox Broker
 
 ## Beispieldaten
 
-Im Ordner `examples/` liegen fiktive Testdaten für alle unterstützten Broker/Wallets:
+Im Ordner `examples/` liegen fiktive Testdaten für die sechs Broker mit eigenem Parser, zwei BitBox-Wallets und die
+manuellen Tabellen. Für Sparrow, Electrum, Trezor Suite, Ledger Wallet und CoinTracking/Blockpit gibt es keine Beispieldaten.
 
 ```bash
 .venv/bin/python src/main.py --data-dir examples/ --all
@@ -85,9 +87,9 @@ Engine läuft dort unverändert per Pyodide (Python in WebAssembly) im Browser. 
 werden nie hochgeladen, es gibt keinen Account und keine Bezahlschranke. Broker werden am
 Dateiinhalt erkannt, ZIPs werden entpackt, alle Reports kommen als ein ZIP.
 
-Offen gesagt: die Web-Version lädt den Code bei jedem Aufruf vom Server. Wer maximale
-Kontrolle will, nimmt das CLI aus diesem Repo (oder baut die Web-Version selbst, siehe
-`web/`).
+Offen gesagt: die Web-Version lädt den Code bei jedem Aufruf vom Server. Wer das nicht
+möchte, nimmt die App (Android, Linux-Desktop) oder das CLI aus diesem Repo (oder baut die
+Web-Version selbst, siehe `web/`).
 
 Lokal bauen und testen: `cd web && ./vendor-setup.sh && ./build.sh`, dann
 `python3 -m http.server 8741 --directory dist` und `http://localhost:8741/` öffnen.
@@ -191,9 +193,9 @@ eingetragen und werden nie versehentlich committed.
   die Menge verlässt den Bestand. Kursquelle: gebündelte Tabelle
   `src/data/btc_eur_daily.csv` (Bitstamp BTC/EUR, offline, aktualisieren mit
   `python tools/update_btc_prices.py`)
-- Schenkungen/Spenden (BitBox-Notiz enthält z.B. „Spende" oder „Schenkung"): keine
-  Veräußerung, aber Bestandsabgang; Anschaffungsdaten werden für den Empfänger
-  ausgewiesen (§ 23 Abs. 1 Satz 3 EStG)
+- Schenkungen/Spenden (Notiz in der BitBoxApp bzw. Label in Sparrow, Electrum oder Trezor
+  Suite enthält z.B. „Spende" oder „Schenkung"): keine Veräußerung, aber Bestandsabgang;
+  Anschaffungsdaten werden für den Empfänger ausgewiesen (§ 23 Abs. 1 Satz 3 EStG)
 
 ## Unterstützung
 

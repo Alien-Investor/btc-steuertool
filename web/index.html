@@ -471,7 +471,7 @@
         <p>Vom CSV-Export zum Finanzamt-Report: Die komplette Berechnung läuft lokal auf deinem Gerät. Kein Upload, kein Account, kein Tracking.</p>
 
         <h2>1 · Was du brauchst</h2>
-        <p>Nur deine CSV-Exporte. Einmal pro Jahr herunterladen reicht:</p>
+        <p>Nur deine CSV-Exporte, und zwar lückenlos ab deinem ersten Kauf. FiFo ordnet jedem Verkauf die ältesten noch vorhandenen Käufe derselben Wallet zu, und die können Jahre zurückliegen. Frische Exporte brauchst du einmal im Jahr, vor der Steuererklärung. Lade je Wallet genau eine Datei mit der ganzen Historie. Auch Bison und Swissquote gehen nur als je eine Datei. Bei den übrigen Brokern dürfen es mehrere sein, doppelte Zeilen aus überlappenden Exporten zählt die App nur einmal.</p>
         <ul>
           <li><strong>BitBox:</strong> BitBoxApp → Konto-Informationen → Transaktionshistorie exportieren (pro Wallet eine CSV)</li>
           <li><strong>Sparrow, Electrum, Trezor Suite, Ledger Wallet:</strong> Sparrow → links „Transactions“ → Symbol neben „Transactions:“ (Tooltip „Export transactions as CSV“), alternativ File → Export Wallet… → Transactions; Electrum → Reiter „History“ → „Tools“ → „Export“ → CSV (bis Version 4.3: Menü Wallet → History → Export); Trezor Suite → Konto → Übersicht → Symbol „In Datei exportieren“ → „Exportieren als .csv“ (vorher die Suche leeren, sie filtert den Export); Ledger Wallet (früher Ledger Live) → Einstellungen → Konten → Historie der Kontobewegungen → Speichern. Benenne jede Datei nach ihrer Wallet um (z. B. <code>cold.csv</code>): Der Dateiname wird zum Namen der Wallet (bei Ledger zählen die Kontonamen). Bei Ledger ist jedes Konto in der Datei eine eigene Wallet; die Einstufung KYC/noKYC gilt für die ganze Datei, exportiere noKYC-Konten deshalb getrennt. Andere Hardware-Wallets (z. B. Coldcard, Jade, SeedSigner) bindest du in Sparrow ein und exportierst dort; Coldcard und Jade gehen auch mit Electrum. Den eigenen Export der Blockstream App liest das Tool nicht. Diese Formate sind aus dem Quellcode der Programme abgeleitet und noch nicht an echten Exporten bestätigt: Der Report zeigt dazu eine Warnung, bitte Beträge, Gebühren und Zeiten prüfen. Lightning-Zahlungen (Electrum) erfasst die App nicht.</li>
@@ -481,20 +481,27 @@
           <li><strong>Strike:</strong> App/Web → Aktivität → Report erstellen</li>
           <li><strong>Pocket:</strong> Web → Verlauf → CSV herunterladen</li>
           <li><strong>Bisq:</strong> Bisq 1 (die klassische Desktop-App, nicht Bisq 2/Bisq Easy), Oberfläche auf Deutsch oder Englisch: Portfolio → Verlauf → Als CSV exportieren (englisch: Portfolio → History → Export to CSV). Bisq speichert als <code>tradeHistory.csv</code>.</li>
-          <li><strong>Andere Börsen über CoinTracking oder Blockpit:</strong> CoinTracking → Seite „Trade List“ (oder „Transactions“, früher „Enter Coins“) → Knopf „CSV“ über der Tabelle (oder eine CSV im CoinTracking-Importformat, das viele Börsen anbieten); Blockpit → Transaktionen → CSV exportieren. Jedes Konto darin wird eine eigene Wallet. Diese Formate sind aus der Dokumentation abgeleitet und noch nicht an echten Exporten bestätigt: Der Report zeigt dazu eine Warnung, bitte Beträge, Gebühren und Zeitzone prüfen und Abweichungen melden. Eine Wallet nicht doppelt laden (Sammelimport <em>und</em> eigener Export).</li>
+          <li><strong>Andere Börsen über CoinTracking oder Blockpit:</strong> CoinTracking → Seite „Trade List“ (oder „Transactions“, früher „Enter Coins“) → Knopf „CSV“ über der Tabelle (oder eine CSV im CoinTracking-Importformat, das viele Börsen anbieten); Blockpit → Transaktionen → CSV exportieren. Jedes Konto darin wird eine eigene Wallet. Die Kontonamen aus der Datei erscheinen auch in Steuerreport und Steuernachweis, anders als die Namen deiner Wallets. Diese Formate sind aus der Dokumentation abgeleitet und noch nicht an echten Exporten bestätigt: Der Report zeigt dazu eine Warnung, bitte Beträge, Gebühren und Zeitzone prüfen und Abweichungen melden. Keine Wallet und keinen Broker doppelt laden (Sammelimport <em>und</em> eigener Export).</li>
         </ul>
-        <p>Käufe ohne CSV (Robosats, Bargeld, P2P) oder bei Brokern ohne eigenen Parser trägst du in eine <code>manual_buys.csv</code> ein (siehe Fragen unten).</p>
+        <p>Käufe ohne CSV (Robosats, Bargeld, P2P) oder bei Brokern ohne eigenen Parser trägst du in eine <code>manual_buys.csv</code> ein, private Verkäufe und Zahlungen mit Bitcoin in eine <code>manual_sales.csv</code> (siehe Fragen unten).</p>
 
         <h2>2 · Dateien laden</h2>
-        <p>Ziehe alle CSV-Dateien gleichzeitig in die gestrichelte Zone, oder klicke darauf und wähle sie aus. Ein ZIP mit CSVs geht auch. Reihenfolge und Dateinamen sind egal: Die App erkennt jeden Broker am Inhalt der Datei.</p>
+        <p>Ziehe alle CSV-Dateien gleichzeitig in die gestrichelte Zone, oder klicke darauf und wähle sie aus. Ein ZIP mit CSVs geht auch. Die Reihenfolge ist egal, und jeden Broker erkennt die App am Inhalt der Datei. Der Dateiname zählt in vier Fällen:</p>
+        <ul>
+          <li><strong>Name der Wallet:</strong> Bei Wallet-Exporten wird der Dateiname zum Namen der Wallet (bei Ledger zählen die Kontonamen).</li>
+          <li><strong>noKYC:</strong> Steht „nokyc“ im Namen eines Wallet-Exports oder einer CoinTracking- oder Blockpit-Datei, stuft die App die ganze Datei als noKYC ein.</li>
+          <li><strong>Eigene Tabellen:</strong> „buys“ oder „kauf“ im Namen steht für Käufe, „sales“ oder „verkauf“ für Verkäufe. Fehlt beides, fragt die App nach.</li>
+          <li><strong>JSON-Dateien:</strong> Jede <code>.json</code> liest die App als eigene Wechselkurse (<code>fx_cache.json</code>).</li>
+        </ul>
+        <p>In der Tabelle kannst du jede Einstufung ändern.</p>
 
         <h2>3 · Erkennung prüfen</h2>
-        <p>Die Tabelle zeigt jede Datei mit dem erkannten Typ. Orange markierte Einträge sind noKYC-Quellen, sie bleiben strikt vom Finanzamt-Report getrennt.</p>
+        <p>Die Tabelle zeigt jede Datei mit dem erkannten Typ. Orange markierte Einträge können noKYC-Vorgänge enthalten: noKYC-Wallets, noKYC-Dateien aus CoinTracking oder Blockpit, Bisq, manuelle Käufe und die Übertrags-Zuordnung. Auch manuelle Verkäufe können noKYC sein, sie sind nicht markiert. noKYC-Vorgänge bleiben strikt vom Finanzamt-Report getrennt. Käufe, die du in der <code>manual_buys.csv</code> mit <code>kyc</code> = <code>ja</code> einträgst, stehen dagegen im Finanzamt-Report.</p>
         <div class="warn"><p><strong style="color:var(--orange)">Der eine Handgriff:</strong> Ein Wallet-Export (BitBox, Sparrow, Electrum, Trezor, Ledger) verrät nicht, ob die Wallet KYC- oder noKYC-Coins enthält. Führst du eine eigene noKYC-Wallet, stelle sie im Auswahlfeld auf „… (noKYC)“. Sonst behandelt die App sie als KYC-Wallet: Sie erscheint im Finanzamt-Report, oder die Berechnung bricht ab, sobald noKYC-Coins in ihr ankommen.</p></div>
-        <p>Wird eine Datei nicht erkannt, bleibt die Berechnung gesperrt, bis du den Typ selbst wählst oder die Datei auf „Ignorieren“ stellst. So entsteht nie unbemerkt ein unvollständiger Report.</p>
+        <p>Wird eine Datei nicht erkannt, bleibt die Berechnung gesperrt, bis du den Typ selbst wählst oder die Datei auf „Ignorieren“ stellst. So fällt keine geladene Datei unbemerkt weg.</p>
 
         <h2>4 · Report berechnen</h2>
-        <p>Ein Klick auf „Report berechnen“. Beim Start lädt die App ihren Rechenkern (Python); das dauert einen Moment, danach geht es schnell. Das System-Log zeigt jede Datei und jede Transaktion.</p>
+        <p>Ein Klick auf „Report berechnen“. Beim Start lädt die App ihren Rechenkern (Python); das dauert einen Moment, danach geht es schnell. Das System-Log nennt die Zahl der erkannten Transaktionen je Wallet und Broker, zeigt dann die Steuerreports und am Ende alle Warnungen. Vergleiche die Zahlen mit deinen Exporten und lies die Warnungen.</p>
 
         <h2>5 · Die Ergebnisse</h2>
         <p>Pro Steuerjahr gibt es mehrere Dokumente, umschaltbar über die Tabs:</p>
@@ -505,7 +512,7 @@
           <li><strong>⚠ noKYC intern:</strong> deine private Übersicht der noKYC-Käufe, -Verkäufe und -Bestände. Gab es im Jahr noKYC-Verkäufe (auch Gebühren in Bitcoin), steht oben die gemeinsame Freigrenzen-Rechnung aus KYC und noKYC: Sie sagt dir, ob und was in die Anlage SO gehört. Nicht ungefragt weitergeben.</li>
           <li><strong>⚠ Wallet-Abgleich intern:</strong> deine Wallets mit echten Namen, die Zuordnung aller Überträge, offene Punkte und der Vergleich zur früheren gemeinsamen Rechnung. Nicht ungefragt weitergeben.</li>
         </ul>
-        <p>Auch Gewinne aus noKYC-Verkäufen sind steuerpflichtig und gehören in die Steuererklärung. Die Trennung dient deiner Privatsphäre und einer sauberen Buchführung, nicht dem Verschweigen.</p>
+        <p>Für Verkäufe aus noKYC-Beständen gilt dieselbe Haltefrist wie für alle anderen. Die Freigrenze gilt für alle privaten Veräußerungsgeschäfte des Jahres zusammen, auch für andere Kryptowerte. Steuerpflichtige Gewinne gehören in die Steuererklärung, auch die aus noKYC-Verkäufen. Die Trennung dient deiner Privatsphäre und einer sauberen Buchführung, nicht dem Verschweigen.</p>
 
         <h2>6 · Speichern</h2>
         <p>Mit den Knöpfen unter der Report-Ansicht speicherst du das angezeigte Dokument einzeln oder alle Dokumente als ZIP. Interne Dateien liegen im ZIP im Ordner <code>INTERN-NICHT-WEITERGEBEN</code>.</p>
@@ -513,22 +520,27 @@
 
         <h2>Häufige Fragen</h2>
         <p><strong>Käufe in CHF oder USD (Swissquote, Pocket)?</strong><br>Die App rechnet sie mit dem EZB-Referenzkurs des Kauftags in EUR um (Wochenende/Feiertag: letzter Kurs davor). Die Kurstabelle liegt in der App, es wird kein Kursdienst angefragt. Liegt ein Kauf nach dem Datenstand der Tabelle, bricht die App mit einer Erklärung ab, statt einen alten Kurs zu nehmen.</p>
-        <p><strong>Mehrere Wallets und Konten?</strong><br>Die App rechnet FiFo je Wallet (BMF-Schreiben vom 06.03.2025, Rn. 62) und behandelt dabei auch jedes Börsenkonto als eigene Wallet: Jede BitBox-Wallet und jedes Konto ist ein eigener Bestand. Bei einem Übertrag zwischen deinen Wallets gibt die abgebende Wallet ihre ältesten Einheiten ab; Kaufdatum und Einstand wandern mit in die empfangende Wallet. Überträge erkennt die App an der Transaktions-ID, sonst an Betrag und Zeitpunkt (48 Stunden). Ein Abgang ohne passenden Eingang gilt als Übertrag in eine nicht eingelesene eigene Wallet und wird im Log gemeldet, nie still als Verkauf gebucht. Lade deshalb die Exporte aller Wallets. Sonderfälle wie eine Sammelauszahlung löst die optionale Datei <code>transfer_zuordnung.csv</code> (Format im Repository, <code>docs/DATENFORMATE.md</code>). In den Finanzamt-Dokumenten heißt deine Wallet nur „BitBox-Wallet“ (bzw. „Sparrow-Wallet“, „Trezor-Wallet“ …), bei mehreren „BitBox-Wallet 1“, „BitBox-Wallet 2“ und so weiter; die echten Namen stehen allein in der internen Datei „Wallet-Abgleich“.</p>
-        <p><strong>Überträge zwischen meinen Wallets und ihre Gebühren?</strong><br>Der übertragene Bestand bleibt steuerneutral und behält sein Kaufdatum (siehe „Mehrere Wallets“). Die Netzwerk- oder Auszahlungsgebühr in Bitcoin bucht die App als kleine Veräußerung des Gebührenanteils: Die Gebühr ist ein Tausch gegen eine Dienstleistung (abgeleitet aus dem BMF-Schreiben vom 06.03.2025, Rn. 33, 54, 60). FiFo-Zuordnung, Bewertung zum Tagesschlusskurs (Rn. 91), eigener Abschnitt „GEBÜHREN IN BITCOIN“ im Report.</p>
-        <p><strong>Bitcoin verschenkt oder gespendet?</strong><br>Trag in der BitBoxApp vor dem Export ein Wort wie „Spende“, „Geschenk“ oder „Schenkung“ in die Notiz der Transaktion ein. Die App bucht die Zeile dann als unentgeltliche Übertragung: kein Verkauf, kein Gewinn, aber ein Abgang aus dem Bestand. Der Report nennt je Lot Kaufdatum und Einstand, weil dem Empfänger die Anschaffung zugerechnet wird (§ 23 Abs. 1 Satz 3 EStG). Eine dabei gezahlte Netzwerkgebühr bleibt eine kleine Veräußerung (siehe oben). Notizen mit „Gutschein“ oder „Gift Card“ und verneinte Formen wie „kein Geschenk“ wertet die App nicht als Schenkung.</p>
-        <p><strong>Mein Broker fehlt?</strong><br>Käufe in <code>manual_buys.csv</code> eintragen (<code>date,btc_amount,eur_amount,note,kyc,wallet</code>; bei KYC-Brokern wie Coinbase die Spalte <code>kyc</code> auf <code>ja</code>; <code>wallet</code> optional: die eigene Wallet, an die geliefert wurde). Und die CSV-Kopfzeile ohne echte Daten an <a href="mailto:kontakt@alien-investor.org">kontakt@alien-investor.org</a> schicken. Neue Parser kommen mit einem Update.</p>
+        <p><strong>Mehrere Wallets und Konten?</strong><br>Die App führt jede Wallet als eigenen Bestand und rechnet darin nach FiFo. Das BMF-Schreiben vom 06.03.2025 erlaubt FiFo als Vereinfachung (Rn. 61) und verlangt eine walletbezogene Betrachtung (Rn. 62). Auch jedes Börsenkonto behandelt die App als eigene Wallet. Bei einem Übertrag zwischen deinen Wallets gibt die abgebende Wallet ihre ältesten Einheiten ab; Kaufdatum und Einstand wandern mit in die empfangende Wallet. Zwei Punkte sind Auslegung, das Schreiben regelt sie nicht ausdrücklich: dass ein Börsenkonto als eigene Wallet zählt und welche Einheiten bei einem Übertrag wandern.</p>
+        <p>Überträge erkennt die App an der Transaktions-ID, sonst an Betrag und Zeitpunkt (48 Stunden, bei der Lieferung nach einem Kauf über Pocket, Bisq oder <code>manual_buys.csv</code> bis zu 30 Tage). Ein Abgang ohne passenden Eingang gilt als Übertrag in eine nicht eingelesene eigene Wallet und wird im Log gemeldet. War es ein Verkauf, eine Zahlung oder eine Schenkung, musst du das selbst erfassen (siehe die nächsten Fragen), sonst fehlt der Vorgang in der Rechnung. Lade deshalb die Exporte aller Wallets. Sonderfälle wie eine Sammelauszahlung löst die optionale Datei <code>transfer_zuordnung.csv</code> (Format im Repository, <code>docs/DATENFORMATE.md</code>).</p>
+        <p>In den Finanzamt-Dokumenten heißt deine Wallet nur „BitBox-Wallet“ (bzw. „Sparrow-Wallet“, „Trezor-Wallet“ …), bei mehreren „BitBox-Wallet 1“, „BitBox-Wallet 2“ und so weiter. Die echten Namen stehen nur in den internen Dateien (Wallet-Abgleich, noKYC intern) und im Log.</p>
+        <p><strong>Überträge zwischen meinen Wallets und ihre Gebühren?</strong><br>Der übertragene Bestand bleibt steuerneutral und behält sein Kaufdatum (siehe „Mehrere Wallets“). Die Netzwerk- oder Auszahlungsgebühr in Bitcoin bucht die App als kleine Veräußerung des Gebührenanteils: Die Gebühr ist ein Tausch gegen eine Dienstleistung (abgeleitet aus dem BMF-Schreiben vom 06.03.2025, Rn. 33, 54, 60). FiFo-Zuordnung, Bewertung zum Tagesschlusskurs (Rn. 43, 91), eigener Abschnitt „GEBÜHREN IN BITCOIN“ im Report.</p>
+        <p><strong>Bitcoin verschenkt oder gespendet?</strong><br>Trag vor dem Export ein Wort wie „Spende“, „Geschenk“ oder „Schenkung“ bei der Transaktion ein: in der BitBoxApp als Notiz, in Sparrow, Electrum und Trezor Suite als Label. Die App bucht die Zeile dann als unentgeltliche Übertragung: kein Verkauf, kein Gewinn, aber ein Abgang aus dem Bestand. Der Report nennt je Lot Kaufdatum und Einstand, weil dem Empfänger die Anschaffung zugerechnet wird (§ 23 Abs. 1 Satz 3 EStG). Eine dabei gezahlte Netzwerkgebühr bleibt eine kleine Veräußerung (siehe oben). Notizen mit „Gutschein“ oder „Gift Card“ und verneinte Formen wie „kein Geschenk“ wertet die App nicht als Schenkung. Ledger-Exporte enthalten kein Label. Dort bleibt die Schenkung als Übertrag in eine nicht eingelesene Wallet stehen; trag sie nicht als Verkauf ein.</p>
+        <p><strong>Privat verkauft oder mit Bitcoin bezahlt?</strong><br>Verkäufe, die die App schon aus einem Export gelesen hat, trägst du nicht noch einmal ein. Jeder andere kommt als Zeile in eine <code>manual_sales.csv</code> (<code>date,btc_amount,eur_amount,note,no_kyc,wallet</code>), zum Beispiel <code>2024-06-15,0.00500000,325.00,Privatverkauf,,wallet1</code>. Spalten trennt ein Komma, kein Semikolon. Das Datum steht als JJJJ-MM-TT, Beträge mit Punkt. <code>btc_amount</code> ist die verkaufte Menge ohne Netzwerkgebühr, nicht gerundet. Sonst findet die App den passenden Abgang nicht. <code>eur_amount</code> ist der Betrag, den du nach Gebühren bekommen hast.</p>
+        <p>Auch eine Zahlung mit Bitcoin ist eine Veräußerung (BMF-Schreiben vom 06.03.2025, Rn. 54). Als <code>eur_amount</code> gilt dann der vereinbarte Euro-Preis. Wurde keiner genannt, zählt der Marktwert der gezahlten Bitcoin in Euro (Rn. 60).</p>
+        <p>Kommen die Bitcoin aus deinem noKYC-Bestand, setze <code>no_kyc</code> auf <code>ja</code>. Vorsicht: In der <code>manual_buys.csv</code> heißt die Spalte <code>kyc</code> und bedeutet das Gegenteil. Leer bedeutet dort noKYC, hier KYC. <code>wallet</code> sagt, wo die Bitcoin beim Verkauf lagen: Dateiname des Wallet-Exports ohne <code>.csv</code>, bei Ledger der Kontoname, bei einem geladenen Broker dessen Name (z. B. <code>21bitcoin</code>). Bleibt die Spalte leer, sucht die App einen passenden Abgang.</p>
+        <p><strong>Mein Broker fehlt?</strong><br>Käufe trägst du in die <code>manual_buys.csv</code> ein (<code>date,btc_amount,eur_amount,note,kyc,wallet</code>), bei KYC-Brokern wie Coinbase mit <code>kyc</code> = <code>ja</code>; <code>eur_amount</code> ist der Gesamtbetrag samt Gebühren, <code>wallet</code> optional die eigene Wallet, an die geliefert wurde. Verkäufe kommen in die <code>manual_sales.csv</code> (siehe vorige Frage), bei KYC-Brokern bleiben <code>no_kyc</code> und <code>wallet</code> leer. Oder du nimmst einen Export aus CoinTracking oder Blockpit (siehe oben). Schick uns außerdem die CSV-Kopfzeile ohne echte Daten an <a href="mailto:kontakt@alien-investor.org">kontakt@alien-investor.org</a>. Neue Parser kommen mit einem Update.</p>
         <p><strong>Etwas klappt nicht?</strong><br>„Bug melden“ unten auf der Seite. Dort kannst du eine <em>Diagnose</em> erstellen: erkannte Dateitypen, Zeilenzahl, den Aufbau der ersten Zeile nicht erkannter Dateien (nur bekannte Spaltennamen) und die Meldungen der letzten Berechnung, ohne Dateinamen, Beträge, Tagesdaten, Adressen und Wallet-Namen; Jahreszahlen und Zeilennummern bleiben stehen. Du siehst sie vor dem Senden vollständig; sie geht mit in die Mail oder lässt sich als Datei speichern. Das volle Log („Log speichern“) enthält dagegen Wallet-Namen und Beträge und ist nur für dich gedacht. Support gibt es zu Technik und Dateiformaten, nicht zu Steuerfragen.</p>
-        <p><strong>Erst mal ausprobieren?</strong><br>„Mit Beispieldaten testen“ lädt fiktive Daten für alle unterstützten Broker. Oder die Beispieldaten als ZIP speichern und selbst in die Zone ziehen.</p>
+        <p><strong>Erst mal ausprobieren?</strong><br>„Mit Beispieldaten testen“ lädt fiktive Daten für die sechs direkt unterstützten Broker, zwei BitBox-Wallets und die manuellen Tabellen. Oder die Beispieldaten als ZIP speichern und selbst in die Zone ziehen.</p>
 
         <h2>Wichtig</h2>
         <p><strong>Keine Steuerberatung.</strong> Das Tool ist eine reine Berechnungshilfe für private Veräußerungsgeschäfte (§ 23 EStG) nach der FiFo-Methode, walletbezogen (BMF-Schreiben vom 06.03.2025, Rn. 61 f.). Für deine Steuererklärung bist du selbst verantwortlich. Bei komplexen Fällen (Mining, Staking, Lending, gewerblicher Handel) einen Steuerberater fragen.</p>
-        <p>Ausführliche Anleitung mit Bildern: <a href="https://alien-investor.org/steuertool-guide.html" target="_blank" rel="noopener">alien-investor.org/steuertool-guide.html</a></p>
+        <p>Video-Anleitung: <a href="https://alien-investor.org/steuertool-guide.html" target="_blank" rel="noopener">alien-investor.org/steuertool-guide.html</a></p>
       </div>
       <div id="help-en" class="hidden">
         <p>From CSV export to tax office report: the entire calculation runs locally on your device. No upload, no account, no tracking.</p>
 
         <h2>1 · What you need</h2>
-        <p>Just your CSV exports. Downloading once a year is enough:</p>
+        <p>Just your CSV exports, complete from your very first purchase. FiFo matches every sale with the oldest purchases still held in the same wallet, and those may be years back. You need fresh exports once a year, before your tax return. Load exactly one file per wallet, covering its entire history. Bison and Swissquote also accept only one file each. For the other brokers you can load several; duplicate rows from overlapping exports are counted only once.</p>
         <ul>
           <li><strong>BitBox:</strong> BitBoxApp → Account info → Export transaction history (one CSV per wallet)</li>
           <li><strong>Sparrow, Electrum, Trezor Suite, Ledger Wallet:</strong> Sparrow → "Transactions" on the left → icon next to "Transactions:" (tooltip "Export transactions as CSV"), or File → Export Wallet… → Transactions; Electrum → "History" tab → "Tools" → "Export" → CSV (up to version 4.3: menu Wallet → History → Export); Trezor Suite → account → Overview → "Export to file" icon → "Export as .csv" (clear the search first, it filters the export); Ledger Wallet (formerly Ledger Live) → Settings → Accounts → Operation history → Save. Rename each file after its wallet (e.g. <code>cold.csv</code>): the file name becomes the wallet's name (for Ledger, the account names count). In Ledger, every account in the file is a wallet of its own; the KYC/noKYC classification applies to the whole file, so export noKYC accounts separately. Other hardware wallets (e.g. Coldcard, Jade, SeedSigner) are added to Sparrow and exported there; Coldcard and Jade also work with Electrum. The Blockstream App's own export is not supported. These formats are derived from the programs' source code and not yet confirmed against real exports: the report shows a warning, so please check amounts, fees and times. Lightning payments (Electrum) are not covered.</li>
@@ -538,31 +550,38 @@
           <li><strong>Strike:</strong> App/Web → Activity → Generate report</li>
           <li><strong>Pocket:</strong> Web → History → Download CSV</li>
           <li><strong>Bisq:</strong> Bisq 1 (the classic desktop app, not Bisq 2/Bisq Easy) with the interface set to English or German: Portfolio → History → Export to CSV. Bisq saves the file as <code>tradeHistory.csv</code>.</li>
-          <li><strong>Other exchanges via CoinTracking or Blockpit:</strong> CoinTracking → "Trade List" page (or "Transactions", formerly "Enter Coins") → "CSV" button above the table (or a CSV in the CoinTracking import format that many exchanges offer); Blockpit → Transactions → Export CSV. Every account in the file becomes its own wallet. These formats are derived from the documentation and not yet confirmed against real exports: the report shows a warning, so please check amounts, fees and time zone and report deviations. Do not load a wallet twice (aggregate export <em>and</em> its own export).</li>
+          <li><strong>Other exchanges via CoinTracking or Blockpit:</strong> CoinTracking → "Trade List" page (or "Transactions", formerly "Enter Coins") → "CSV" button above the table (or a CSV in the CoinTracking import format that many exchanges offer); Blockpit → Transactions → Export CSV. Every account in the file becomes its own wallet. Unlike your wallet names, the account names from the file also appear in the Steuerreport and Steuernachweis. These formats are derived from the documentation and not yet confirmed against real exports: the report shows a warning, so please check amounts, fees and time zone and report deviations. Do not load any wallet or broker twice (aggregate export <em>and</em> its own export).</li>
         </ul>
-        <p>Purchases without a CSV (Robosats, cash, P2P) or from brokers without a dedicated parser go into a simple <code>manual_buys.csv</code> (see questions below).</p>
+        <p>Purchases without a CSV (Robosats, cash, P2P) or from brokers without a dedicated parser go into a <code>manual_buys.csv</code>, private sales and payments made in bitcoin into a <code>manual_sales.csv</code> (see questions below).</p>
 
         <h2>2 · Load your files</h2>
-        <p>Drag all CSV files into the dashed zone at once, or click it and select them. A ZIP containing CSVs works too. Order and file names do not matter: the app detects every broker from the file contents.</p>
+        <p>Drag all CSV files into the dashed zone at once, or click it and select them. A ZIP containing CSVs works too. Order does not matter, and the app detects every broker from the file contents. The file name counts in four cases:</p>
+        <ul>
+          <li><strong>Wallet name:</strong> For wallet exports, the file name becomes the wallet's name (for Ledger, the account names count).</li>
+          <li><strong>noKYC:</strong> If the name of a wallet export or of a CoinTracking or Blockpit file contains "nokyc", the app classifies the whole file as noKYC.</li>
+          <li><strong>Your own tables:</strong> "buys" in the name means purchases, "sales" means sales (the German "kauf" and "verkauf" work too). If neither is there, the app asks.</li>
+          <li><strong>JSON files:</strong> The app reads every <code>.json</code> as your own exchange rates (<code>fx_cache.json</code>).</li>
+        </ul>
+        <p>You can change every classification in the table.</p>
 
         <h2>3 · Check detection</h2>
-        <p>The table shows each file with its detected type. Entries marked orange are noKYC sources; they stay strictly separated from the tax office report.</p>
+        <p>The table shows each file with its detected type. Entries marked orange may contain noKYC transactions: noKYC wallets, noKYC files from CoinTracking or Blockpit, Bisq, manual buys and the transfer assignment. Manual sells can be noKYC too; they are not marked. noKYC transactions stay strictly separated from the tax office report. Purchases you enter in <code>manual_buys.csv</code> with <code>kyc</code> = <code>ja</code>, however, do appear in the tax office report.</p>
         <div class="warn"><p><strong style="color:var(--orange)">The one manual step:</strong> A wallet export (BitBox, Sparrow, Electrum, Trezor, Ledger) cannot reveal whether the wallet holds KYC or noKYC coins. If you run a dedicated noKYC wallet, switch it to "… (noKYC)" in the dropdown. Otherwise the app treats it as a KYC wallet: it appears in the official report, or the calculation stops as soon as noKYC coins arrive in it.</p></div>
-        <p>If a file is not recognized, the calculation stays locked until you pick a type yourself or set the file to "Ignore". So an incomplete report can never happen silently.</p>
+        <p>If a file is not recognized, the calculation stays locked until you pick a type yourself or set the file to "Ignore". So no loaded file is dropped silently.</p>
 
         <h2>4 · Compute the report</h2>
-        <p>One click on "Calculate report". On start the app loads its calculation core (Python); this takes a moment, after that it is fast. The system log shows every file and every transaction.</p>
+        <p>One click on "Calculate report". On start the app loads its calculation core (Python); this takes a moment, after that it is fast. The system log states the number of detected transactions per wallet and broker, then shows the tax reports and finally all warnings. Compare the numbers with your exports and read the warnings.</p>
 
         <h2>5 · The results</h2>
         <p>Each tax year has several documents, switchable via the tabs. <strong>The reports are in German</strong>, since they are made for the German tax office:</p>
         <ul>
-          <li><strong>Steuerreport:</strong> the complete overview: purchases, disposals with FiFo matching, holding periods, all transfers, holdings on 31 December, summary with exemption-limit check. For the tax office only if it requests documents.</li>
-          <li><strong>Steuernachweis:</strong> formal, print-ready statement for your tax return or tax advisor. It contains only what concerns the tax year: all disposals (tax-free ones too), fees paid in bitcoin, gifts and the transfers of the bitcoin given up in them. For the tax office.</li>
-          <li><strong>Purchases / sales (CSV):</strong> tables for Excel or LibreOffice. Optional.</li>
-          <li><strong>⚠ noKYC intern:</strong> your private overview of noKYC purchases, sales and holdings. If you had noKYC sales in the year (including fees paid in bitcoin), the top shows the combined exemption-limit check across KYC and noKYC: it tells you whether and what belongs in Anlage SO. Do not hand it over unless asked.</li>
+          <li><strong>Tax report (Steuerreport):</strong> the complete overview: purchases, disposals with FiFo matching, holding periods, all transfers, holdings on 31 December, summary with exemption-limit check. For the tax office only if it requests documents.</li>
+          <li><strong>Tax evidence (Steuernachweis):</strong> formal, print-ready statement for your tax return or tax advisor. It contains only what concerns the tax year: all disposals (tax-free ones too), fees paid in bitcoin, gifts and the transfers of the bitcoin given up in them. For the tax office.</li>
+          <li><strong>Buys / Sells (CSV):</strong> tables for Excel or LibreOffice. Optional.</li>
+          <li><strong>⚠ noKYC internal:</strong> your private overview of noKYC purchases, sales and holdings. If you had noKYC sales in the year (including fees paid in bitcoin), the top shows the combined exemption-limit check across KYC and noKYC: it tells you whether and what belongs in Anlage SO. Do not hand it over unless asked.</li>
           <li><strong>⚠ Wallet check internal:</strong> your wallets with their real names, the matching of all transfers, open items and the comparison with the former pooled calculation. Do not hand it over unless asked.</li>
         </ul>
-        <p>Gains from noKYC sales are taxable too and must be declared. The separation serves your privacy and clean bookkeeping, not concealment.</p>
+        <p>The same holding period applies to sales from noKYC holdings as to all others. The exemption limit covers all private disposals of the year together, including other cryptocurrencies. Taxable gains must be declared, those from noKYC sales too. The separation serves your privacy and clean bookkeeping, not concealment.</p>
 
         <h2>6 · Save</h2>
         <p>The buttons below the report view save the displayed document on its own or all documents as a ZIP. Internal files sit in the ZIP folder <code>INTERN-NICHT-WEITERGEBEN</code> ("internal, do not pass on").</p>
@@ -570,16 +589,21 @@
 
         <h2>Frequently asked</h2>
         <p><strong>Purchases in CHF or USD (Swissquote, Pocket)?</strong><br>The app converts them to EUR at the ECB reference rate of the purchase day (weekend/holiday: last rate before). The rate table ships with the app; no rate service is queried. If a purchase lies after the table's data date, the app stops with an explanation instead of using an old rate.</p>
-        <p><strong>Several wallets and accounts?</strong><br>The app applies FiFo per wallet (German Federal Ministry of Finance letter of 06.03.2025, para. 62) and treats every exchange account as a wallet of its own: every BitBox wallet and every account is a separate holding. On a transfer between your wallets, the sending wallet gives up its oldest units; purchase date and cost travel with them into the receiving wallet. The app matches transfers by transaction ID, otherwise by amount and time (48 hours). An outgoing transfer without a matching incoming one counts as a transfer to one of your wallets that was not loaded and is reported in the log, never silently booked as a sale. So load the exports of all your wallets. Special cases such as a pooled withdrawal are solved with the optional file <code>transfer_zuordnung.csv</code> (format in the repository, <code>docs/DATENFORMATE.md</code>). In the documents for the tax office your wallet is only called "BitBox-Wallet" (or "Sparrow-Wallet", "Trezor-Wallet" …), with several wallets "BitBox-Wallet 1", "BitBox-Wallet 2" and so on; the real names appear solely in the internal file "Wallet check".</p>
-        <p><strong>Transfers between my wallets and their fees?</strong><br>The transferred holding stays tax-neutral and keeps its purchase date (see "Several wallets"). The network or withdrawal fee paid in bitcoin is booked as a small disposal of the fee share: the fee is an exchange for a service (derived from the German Federal Ministry of Finance letter of 06.03.2025, paras. 33, 54, 60). FiFo matching, valued at the daily closing price (para. 91), own section "GEBÜHREN IN BITCOIN" in the report.</p>
-        <p><strong>Gave bitcoin away or donated it?</strong><br>Before exporting, put a word like "gift", "donation", "Spende", "Geschenk" or "Schenkung" into the transaction note in the BitBoxApp. The app then books the line as a gratuitous transfer: no sale, no gain, but the coins leave your holdings. The report lists purchase date and cost per lot, because the acquisition is attributed to the recipient (§ 23 (1) sentence 3 EStG). A network fee paid along the way is still a small disposal (see above). Notes containing "gift card" or "Gutschein" (voucher) and negations such as "not a gift" are not treated as gifts.</p>
-        <p><strong>My broker is missing?</strong><br>Enter purchases in <code>manual_buys.csv</code> (<code>date,btc_amount,eur_amount,note,kyc,wallet</code>; for KYC brokers like Coinbase set <code>kyc</code> to <code>ja</code>; <code>wallet</code> is optional: your own wallet the coins were delivered to). And send the CSV header line without real data to <a href="mailto:kontakt@alien-investor.org">kontakt@alien-investor.org</a>. New parsers arrive with an update.</p>
+        <p><strong>Several wallets and accounts?</strong><br>The app keeps every wallet as a separate holding and applies FiFo within it. The German Federal Ministry of Finance letter of 06.03.2025 allows FiFo as a simplification (para. 61) and requires a per-wallet view (para. 62). The app also treats every exchange account as a wallet of its own. On a transfer between your wallets, the sending wallet gives up its oldest units; purchase date and cost travel with them into the receiving wallet. Two points are interpretation, the letter does not address them explicitly: that an exchange account counts as its own wallet, and which units move on a transfer.</p>
+        <p>The app matches transfers by transaction ID, otherwise by amount and time (48 hours; up to 30 days for the delivery after a purchase via Pocket, Bisq or <code>manual_buys.csv</code>). An outgoing transfer without a matching incoming one counts as a transfer to one of your wallets that was not loaded and is reported in the log. If it was a sale, a payment or a gift, you have to record it yourself (see the next questions), otherwise it is missing from the calculation. So load the exports of all your wallets. Special cases such as a pooled withdrawal are solved with the optional file <code>transfer_zuordnung.csv</code> (format in the repository, <code>docs/DATENFORMATE.md</code>).</p>
+        <p>In the documents for the tax office your wallet is only called "BitBox-Wallet" (or "Sparrow-Wallet", "Trezor-Wallet" …), with several wallets "BitBox-Wallet 1", "BitBox-Wallet 2" and so on. The real names appear only in the internal files (wallet check, noKYC internal) and in the log.</p>
+        <p><strong>Transfers between my wallets and their fees?</strong><br>The transferred holding stays tax-neutral and keeps its purchase date (see "Several wallets"). The network or withdrawal fee paid in bitcoin is booked as a small disposal of the fee share: the fee is an exchange for a service (derived from the German Federal Ministry of Finance letter of 06.03.2025, paras. 33, 54, 60). FiFo matching, valued at the daily closing price (paras. 43, 91), own section "GEBÜHREN IN BITCOIN" in the report.</p>
+        <p><strong>Gave bitcoin away or donated it?</strong><br>Before exporting, add a word like "gift", "donation", "Spende", "Geschenk" or "Schenkung" to the transaction: as a note in the BitBoxApp, as a label in Sparrow, Electrum and Trezor Suite. The app then books the line as a gratuitous transfer: no sale, no gain, but the coins leave your holdings. The report lists purchase date and cost per lot, because the acquisition is attributed to the recipient (§ 23 (1) sentence 3 EStG). A network fee paid along the way is still a small disposal (see above). Notes containing "gift card" or "Gutschein" (voucher) and negations such as "not a gift" are not treated as gifts. Ledger exports contain no label. There the gift remains a transfer to a wallet that was not loaded; do not enter it as a sale.</p>
+        <p><strong>Sold privately or paid with bitcoin?</strong><br>Do not enter sales again that the app has already read from an export. Enter every other one as a line in a <code>manual_sales.csv</code> (<code>date,btc_amount,eur_amount,note,no_kyc,wallet</code>), for example <code>2024-06-15,0.00500000,325.00,Private sale,,wallet1</code>. Separate columns with commas, not semicolons. Write the date as YYYY-MM-DD and amounts with a decimal point. <code>btc_amount</code> is the amount sold without the network fee, not rounded. Otherwise the app cannot find the matching outgoing transfer. <code>eur_amount</code> is what you received after fees.</p>
+        <p>Paying with bitcoin is a disposal too (German Federal Ministry of Finance letter of 06.03.2025, para. 54). The <code>eur_amount</code> is then the agreed euro price. If none was stated, use the euro market value of the bitcoin paid (para. 60).</p>
+        <p>If the bitcoin come from your noKYC holdings, set <code>no_kyc</code> to <code>ja</code>. Careful: in <code>manual_buys.csv</code> the column is called <code>kyc</code> and means the opposite. Empty means noKYC there and KYC here. <code>wallet</code> says where the bitcoin were held when sold: the file name of the wallet export without <code>.csv</code>, for Ledger the account name, for a loaded broker its name (e.g. <code>21bitcoin</code>). If left empty, the app looks for a matching outgoing transfer.</p>
+        <p><strong>My broker is missing?</strong><br>Enter purchases in <code>manual_buys.csv</code> (<code>date,btc_amount,eur_amount,note,kyc,wallet</code>), for KYC brokers like Coinbase with <code>kyc</code> = <code>ja</code>; <code>eur_amount</code> is the total including fees, <code>wallet</code> is optional: your own wallet the coins were delivered to. Sales go into <code>manual_sales.csv</code> (see previous question); for KYC brokers leave <code>no_kyc</code> and <code>wallet</code> empty. Or use an export from CoinTracking or Blockpit (see above). Please also send the CSV header line without real data to <a href="mailto:kontakt@alien-investor.org">kontakt@alien-investor.org</a>. New parsers arrive with an update.</p>
         <p><strong>Something does not work?</strong><br>"Report a bug" at the bottom of the page. There you can create a <em>diagnosis</em>: detected file types, line counts, the structure of the first line of unrecognized files (known column names only) and the messages of the last calculation, without file names, amounts, exact dates, addresses or wallet names; years and line numbers remain. You see all of it before sending; it goes into the email or can be saved as a file. The full log ("Save log") does contain wallet names and amounts and is meant for you only. Support covers technical and file-format questions, not tax questions.</p>
-        <p><strong>Try it first?</strong><br>"Try with sample data" loads fictitious data for all supported brokers. Or save the sample data as a ZIP and drag it into the zone yourself.</p>
+        <p><strong>Try it first?</strong><br>"Try with sample data" loads fictitious data for the six directly supported brokers, two BitBox wallets and the manual tables. Or save the sample data as a ZIP and drag it into the zone yourself.</p>
 
         <h2>Important</h2>
         <p><strong>No tax advice.</strong> The tool is a pure calculation aid for private disposals (§ 23 EStG) using the FiFo method per wallet (German Federal Ministry of Finance letter of 06.03.2025, paras. 61 f.). You remain responsible for your tax return. For complex cases (mining, staking, lending, commercial trading) ask a tax advisor.</p>
-        <p>Detailed guide with pictures: <a href="https://alien-investor.org/en/steuertool-guide.html" target="_blank" rel="noopener">alien-investor.org/en/steuertool-guide.html</a></p>
+        <p>Video guide (in German with English subtitles): <a href="https://alien-investor.org/en/steuertool-guide.html" target="_blank" rel="noopener">alien-investor.org/en/steuertool-guide.html</a></p>
       </div>
     </div>
   </div>
@@ -610,7 +634,7 @@
         <span>100% lokal — deine CSVs verlassen nie deinen Browser</span>
         <span>Kein Account, kein Upload, kein Tracking</span>
         <span>Open Source — Code auf <a href="https://github.com/Alien-Investor/btc-steuertool" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">GitHub</a> prüfbar</span>
-        <span>Web-Version: der Code kommt bei jedem Aufruf vom Server — volle Kontrolle hat nur das CLI aus dem Repo</span>
+        <span>Web-Version: der Code kommt bei jedem Aufruf vom Server — wer das nicht möchte, nimmt die App oder das CLI</span>
       </div>
     </div>
 
@@ -686,8 +710,8 @@
         für die Richtigkeit und Vollständigkeit der Steuererklärung ist der Nutzer selbst verantwortlich.
         Bei komplexen Fällen (Mining, Staking, Lending, gewerblicher Handel) einen Steuerberater konsultieren.<br><br>
         <strong>noKYC-Bestände:</strong> Die getrennte noKYC-Übersicht dient der privaten Buchführung.
-        Auch Gewinne aus noKYC-Verkäufen sind steuerpflichtig und müssen deklariert werden —
-        die Trennung ändert nichts an der Steuerpflicht.
+        Für noKYC-Verkäufe gilt dieselbe Haltefrist. Die Freigrenze gilt für alle privaten Veräußerungsgeschäfte des Jahres
+        zusammen. Steuerpflichtige Gewinne gehören in die Steuererklärung, die Trennung ändert daran nichts.
       </div>
     </div>
 
@@ -770,7 +794,7 @@
           '100% lokal — deine CSVs verlassen nie deinen Browser',
           'Kein Account, kein Upload, kein Tracking',
           'Open Source — Code auf <a href="https://github.com/Alien-Investor/btc-steuertool" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">GitHub</a> prüfbar',
-          'Web-Version: der Code kommt bei jedem Aufruf vom Server — volle Kontrolle hat nur das CLI aus dem Repo',
+          'Web-Version: der Code kommt bei jedem Aufruf vom Server — wer das nicht möchte, nimmt die App oder das CLI',
         ],
         privacyDesk: [
           '100% lokal — deine CSVs verlassen nie deinen Rechner',
@@ -817,8 +841,8 @@
           'für die Richtigkeit und Vollständigkeit der Steuererklärung ist der Nutzer selbst verantwortlich. ' +
           'Bei komplexen Fällen (Mining, Staking, Lending, gewerblicher Handel) einen Steuerberater konsultieren.<br><br>' +
           '<strong>noKYC-Bestände:</strong> Die getrennte noKYC-Übersicht dient der privaten Buchführung. ' +
-          'Auch Gewinne aus noKYC-Verkäufen sind steuerpflichtig und müssen deklariert werden — ' +
-          'die Trennung ändert nichts an der Steuerpflicht.',
+          'Für noKYC-Verkäufe gilt dieselbe Haltefrist. Die Freigrenze gilt für alle privaten Veräußerungsgeschäfte des Jahres ' +
+          'zusammen. Steuerpflichtige Gewinne gehören in die Steuererklärung, die Trennung ändert daran nichts.',
         footerDisclaimer: 'Keine Steuerberatung – reine Berechnungshilfe. Denke selbst. Vertraue niemandem.',
         donateText: 'Energie aufladen · Spenden', donateHref: 'https://alien-investor.org/spenden.html',
         legalPrefix: 'Rechtliches:',
@@ -917,7 +941,7 @@
           '100% local — your CSVs never leave your browser',
           'No account, no upload, no tracking',
           'Open source — verify the code on <a href="https://github.com/Alien-Investor/btc-steuertool" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">GitHub</a>',
-          'Web version: the code is fetched from the server on every visit — for full control use the CLI from the repo',
+          'Web version: the code is fetched from the server on every visit — if you would rather avoid that, use the app or the CLI',
         ],
         privacyDesk: [
           '100% local — your CSVs never leave your computer',
@@ -963,8 +987,9 @@
           'the user remains responsible for the accuracy and completeness of the tax return. ' +
           'For complex cases (mining, staking, lending, commercial trading) consult a tax advisor.<br><br>' +
           '<strong>noKYC holdings:</strong> The separate noKYC overview is for private bookkeeping. ' +
-          'Gains from noKYC sales are taxable too and must be declared — ' +
-          'the separation does not change the tax liability.<br><br>' +
+          'The same holding period applies to noKYC sales. The exemption limit covers all private disposals of the year together. ' +
+          'Taxable gains must be declared; ' +
+          'the separation does not change that.<br><br>' +
           '<strong>Reports are generated in German</strong> — they are documents made for the German tax office (Finanzamt).',
         footerDisclaimer: 'No tax advice – pure calculation aid. Think for yourself. Trust no one.',
         donateText: 'Recharge energy · Donate', donateHref: 'https://alien-investor.org/en/spenden.html',
@@ -1213,10 +1238,13 @@
       // Sammelimport: CoinTracking (Importformat, Handelsliste, Vollansicht) und Blockpit (neu/alt);
       // Anführungszeichen und Semikolon normalisieren, dann an den ersten Spalten erkennen
       const hn = h.replace(/"/g, '').replace(/;/g, ',');
-      if (hn.startsWith('Type,Buy Amount,Buy Currency,'))      return 'sammel';
-      if (hn.startsWith('Type,Buy,Cur.,'))                     return 'sammel';
-      if (hn.startsWith('Date (UTC),Integration Name,Label,')) return 'sammel';
-      if (hn.startsWith('Blockpit ID,Timestamp,'))             return 'sammel';
+      // „nokyc“ im Namen zählt wie bei den Wallets und im CLI (sammelimport.py) — die GUI benennt die Datei
+      // beim Rechnen um, ohne diese Regel landeten noKYC-Vorgänge im Finanzamt-Report (v1.7)
+      const sammel = lower.includes('nokyc') ? 'sammel_nokyc' : 'sammel';
+      if (hn.startsWith('Type,Buy Amount,Buy Currency,'))      return sammel;
+      if (hn.startsWith('Type,Buy,Cur.,'))                     return sammel;
+      if (hn.startsWith('Date (UTC),Integration Name,Label,')) return sammel;
+      if (hn.startsWith('Blockpit ID,Timestamp,'))             return sammel;
       if (h.startsWith('date,btc_amount,eur_amount')) {
         // Beide manuellen Formate haben dieselbe Kopfzeile; nur der Dateiname
         // kann sie trennen. Verkaufs-Muster ZUERST prüfen: 'verkauf' enthält

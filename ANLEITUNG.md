@@ -10,8 +10,8 @@ Die Berechnung folgt der deutschen FiFo-Methode je Wallet (§ 23 EStG, BMF-Schre
 **Ohne Terminal?** Die Web-Version unter https://api.alien-investor.org/steuertool/
 macht dasselbe im Browser — kostenlos, ohne Upload, ohne Account. Als App gibt es das Tool für
 Android und als Flatpak für den Linux-Desktop: https://alien-investor.org/btc-steuertool.html#app. Diese Anleitung
-beschreibt das Kommandozeilen-Tool; die Bedienung der Web-Version steht unter
-https://alien-investor.org/steuertool-guide.html.
+beschreibt das Kommandozeilen-Tool; die Bedienung der Web-Version und der Apps steht im Handbuch dort („?“ oben),
+ein Video dazu unter https://alien-investor.org/steuertool-guide.html.
 
 ---
 
@@ -365,12 +365,12 @@ date,btc_amount,eur_amount,note,no_kyc,wallet
 ```
 
 - `date`: Datum im Format YYYY-MM-DD
-- `btc_amount`: verkaufte BTC-Menge
+- `btc_amount`: verkaufte BTC-Menge ohne Netzwerkgebühr, nicht gerundet (sonst findet das Tool den Abgang nicht)
 - `eur_amount`: erhaltener EUR-Betrag (netto, ohne zusätzliche Gebühren)
 - `note`: Freitext zur eigenen Dokumentation
 - `no_kyc`: `ja` → Verkauf stammt aus dem noKYC-Bestand (siehe unten). Leer = normaler Verkauf.
-- `wallet` (optional): Wallet, aus der verkauft wurde. Leer → das Tool nimmt den passenden
-  Abgang einer Wallet; gibt es keinen, warnt es und bedient den Verkauf nur aus Beständen
+- `wallet` (optional): Wallet, aus der verkauft wurde, oder ein eingelesener Broker (z.B. `21bitcoin`).
+  Leer → das Tool nimmt den passenden Abgang einer Wallet; gibt es keinen, warnt es und bedient den Verkauf nur aus Beständen
   ohne bekannten Verwahrort.
 
 Das Tool liest diese Datei automatisch ein und behandelt jeden Eintrag als Verkauf.
@@ -418,7 +418,8 @@ Jahresende (oder vor der Steuererklärung) frische CSVs von allen Plattformen.
 
 **Was ist mit den Überträgen zwischen meinen Wallets?**
 Die erkennt das Tool automatisch: zuerst an der Transaktions-ID, sonst am Betrag (mit oder
-ohne Gebühr) innerhalb von 48 Stunden. Der übertragene Bestand ist kein steuerpflichtiger
+ohne Gebühr) innerhalb von 48 Stunden, bei Lieferungen nach einem Kauf über Pocket, Bisq oder
+`manual_buys.csv` bis 30 Tage. Der übertragene Bestand ist kein steuerpflichtiger
 Vorgang (BitBox ↔ Bison, BitBox ↔ 21bitcoin usw.). Da FiFo walletbezogen gerechnet wird
 (BMF-Schreiben vom 06.03.2025, Rn. 62), gibt die abgebende Wallet ihre ältesten Einheiten ab;
 Kaufdatum und Einstand wandern mit in die empfangende Wallet. Ein Abgang ohne passenden
@@ -439,7 +440,8 @@ markiert die Zeile mit „OHNE KURS" und warnt. Dann `python tools/update_btc_pr
 ausführen.
 
 **Ich habe Bitcoin verschenkt oder gespendet — wie erfasse ich das?**
-Schreib in der BitBox-App ein Schenkungs-/Spendenwort in die Notiz der Transaktion
+Schreib in der BitBox-App ein Schenkungs-/Spendenwort in die Notiz der Transaktion, in Sparrow,
+Electrum oder Trezor Suite in das Label
 (z.B. „Spende an …", „Geschenk für …", „Schenkung"), bevor du exportierst. Das Tool
 stuft solche `sent`-Zeilen als unentgeltliche Übertragung ein: keine Veräußerung, kein
 Gewinn — aber die Bitcoin verlassen deinen Bestand, und der Report listet je Lot das

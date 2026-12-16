@@ -20,8 +20,15 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
 - **Pocket: Wechselkurs nach deutschem Kalendertag.** Käufe und Verkäufe in CHF oder USD rechnet die App mit dem EZB-Kurs des
   deutschen Kalendertags um, wie bei Swissquote. Vorher galt das UTC-Datum: Ein Vorgang zwischen Mitternacht und 1 Uhr deutscher
   Zeit (Sommerzeit: 2 Uhr) bekam den Kurs des Vortags. Betroffene Beträge ändern sich um den Kursunterschied zwischen beiden Tagen.
-- **Handbuch:** Steuerreport und Steuernachweis neu beschrieben, dazu was du von dir aus mitschicken musst und was nur auf
-  Anforderung.
+- **Handbuch überarbeitet (DE + EN):** Steuerreport und Steuernachweis neu beschrieben, dazu was du von dir aus mitschicken musst
+  und was nur auf Anforderung. Neu ist die Frage „Privat verkauft oder mit Bitcoin bezahlt?“ zur `manual_sales.csv`. Berichtigt:
+  Die Exporte müssen lückenlos ab dem ersten Kauf vorliegen (vorher „einmal pro Jahr herunterladen reicht“), der Dateiname zählt in
+  vier Fällen (vorher „egal“), das System-Log zeigt die Zahl der Transaktionen je Wallet und Broker und die Steuerreports
+  (vorher „jede Transaktion“), und die Freigrenze gilt für KYC- und noKYC-Verkäufe zusammen. Das Handbuch sagt jetzt auch, welche
+  Regeln zum walletbezogenen FiFo im BMF-Schreiben stehen und was Auslegung ist.
+- **CoinTracking/Blockpit mit „nokyc“ im Dateinamen** stuft die App jetzt als noKYC ein, wie bei den Wallet-Exporten und im CLI.
+  Vorher galt die Datei als KYC: Wer das Auswahlfeld nicht umstellte, bekam diese Vorgänge in den Steuerreport und, bei einem Abgang
+  im Jahr, in den Steuernachweis. Konten mit Namen wie Bisq oder RoboSats erkannte die App schon vorher.
 - **Eigene Symbole statt Schriftzeichen:** Pfeile, Haken, Warnzeichen und Download-Pfeile sind jetzt eigene Grafiken in
   Textfarbe. Ältere Samsung-Geräte zeigten Zeichen wie → ← ✓ ⚠ ⬇ als bunte Emoji-Kacheln. In der Auswahl des Dateityps
   steht bei nicht erkannten Dateien kein ✗ mehr vor dem Text, die rote Markierung bleibt.

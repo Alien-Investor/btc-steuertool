@@ -288,8 +288,8 @@ date,btc_amount,eur_amount,note,no_kyc,wallet
   Wallet ermittelt; ohne Abgang aus Beständen ohne bekannten Verwahrort, mit Warnung.
 
 ### Übertrags-Zuordnung (`transfer_zuordnung.csv`)
-Nur nötig, wenn die automatische Zuordnung (TX-ID, sonst Betrag in ±48 h) nicht greift —
-typisch: mehrere Bisq-Käufe in einer Auszahlung, Eingang mehr als 48 h nach dem Abgang.
+Nur nötig, wenn die automatische Zuordnung (TX-ID, sonst Betrag in ±48 h, Lieferung nach einem Direktkauf bis 30 Tage)
+nicht greift — typisch: mehrere Bisq-Käufe in einer Auszahlung, Eingang mehr als 48 h nach dem Abgang.
 
 ```
 datum_abgang,von,menge_abgang,datum_eingang,nach,menge_eingang,notiz

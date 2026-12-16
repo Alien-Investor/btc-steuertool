@@ -136,6 +136,10 @@ with sync_playwright() as p:
     page2.goto("http://localhost:8741/index.html")
     sammel = {f"sammel-{n}": (BASE.parent / "tests" / "fixtures" / n).read_bytes() for n in (
         "sammel_ct_import.csv", "sammel_ct_export.csv", "sammel_ct_full.csv", "sammel_blockpit_new.csv", "sammel_blockpit_old.csv")}
+    # „nokyc" im Namen stuft auch Sammelimporte als noKYC ein (v1.7) — wie im CLI, sonst Offenlegung im Finanzamt-Report
+    sammel |= {"sammel-ct-nokyc.csv": sammel["sammel-sammel_ct_import.csv"],
+               "sammel-bp_new-NoKYC.csv": sammel["sammel-sammel_blockpit_new.csv"],
+               "sammel-bp_old-nokyc.csv": sammel["sammel-sammel_blockpit_old.csv"]}
     page2.set_input_files("#file-input", files=[
         {"name": "tradeHistory.csv", "mimeType": "text/csv", "buffer": fixture_en},
         {"name": "bisq-bom.csv", "mimeType": "text/csv", "buffer": bisq_de_bom},
@@ -148,7 +152,9 @@ with sync_playwright() as p:
             name: tr.cells[0].textContent, type: tr.querySelector('select').value }))
     """)
     for row in rows2:
-        expected = "sammel" if row["name"].startswith("sammel-") else "bisq"
+        expected = "bisq"
+        if row["name"].startswith("sammel-"):
+            expected = "sammel_nokyc" if "nokyc" in row["name"].lower() else "sammel"
         if row["name"].startswith("wallet-"):
             expected = "wallet_nokyc" if "nokyc" in row["name"] else "wallet"
         if row["name"].startswith("semi-"):
