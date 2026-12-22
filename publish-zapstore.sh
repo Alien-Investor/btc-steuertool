@@ -15,5 +15,13 @@ case "${SIGN_WITH:-}" in
   *) echo "FEHLER: SIGN_WITH in $ENVF ist kein bunker://-String"; exit 1;;
 esac
 
+# zsp 2.x erkennt Versionsköpfe nur als „## [1.7]“ und liest nur Dateien im yaml-Ordner. Unsere Köpfe heißen „## v1.7“ (make-release.sh verlangt das),
+# sonst ginge der GANZE Changelog als Release-Notiz raus. Darum: umgeschriebene Kopie plus yaml, die darauf zeigt; beide werden am Ende gelöscht.
+NOTES="$(awk '/^release_notes:/{print $2}' zapstore.yaml)"
+trap 'rm -f .zapstore-lauf.md .zapstore-lauf.yaml' EXIT
+sed -E 's/^## v([0-9]+(\.[0-9]+)+)( .*)?$/## [\1]\3/' "$NOTES" > .zapstore-lauf.md
+grep -qE '^## \[[0-9]' .zapstore-lauf.md || { echo "FEHLER: in $NOTES kein Versionskopf der Form „## v1.7 …“ gefunden"; exit 1; }
+sed 's#^release_notes:.*#release_notes: ./.zapstore-lauf.md#' zapstore.yaml > .zapstore-lauf.yaml
+
 echo "→ Starte zsp publish (Signer aus $ENVF, Amber-Push gleich bestätigen)…"
-exec ~/.local/bin/zsp publish zapstore.yaml --quiet --skip-preview --skip-certificate-linking "$@"
+~/.local/bin/zsp publish .zapstore-lauf.yaml --quiet --skip-preview --no-compress "$@"

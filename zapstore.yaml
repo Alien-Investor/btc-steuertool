@@ -1,7 +1,6 @@
 # Zapstore publishing config — BTC Steuertool (Android)
-# Veröffentlichen: DU startest `! bash publish-zapstore.sh` (Signing über Amber/NIP-46-Bunker, kein nsec im Klartext).
-# Trockenlauf ohne Amber (unsignierte Events):
-#   SIGN_WITH=npub1cnlymdm5jz8eayycwynhze4s2zh9n0y04atce8ahxl5qfkptplls0s40hp zsp publish zapstore.yaml --offline
+# Veröffentlichen: DU startest `! bash publish-zapstore.sh` (nie zsp direkt: das Skript bereitet den Changelog auf). Signing über Amber/NIP-46-Bunker, kein nsec im Klartext.
+# Prüfen ohne Veröffentlichen (zsp 2.x): `zsp check zapstore.yaml` (liegt eine .env im Ordner, fragt es Amber nach dem Konto).
 
 repository: https://github.com/Alien-Investor/btc-steuertool
 # APK von der eigenen Download-Seite (GitHub ist Spiegel). Die Seite schreibt make-release.sh mit genau einem Link auf die aktuelle APK.
