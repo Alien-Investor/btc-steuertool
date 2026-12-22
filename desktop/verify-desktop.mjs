@@ -21,7 +21,8 @@ const TMP=path.join(B,'test-home'), REF=path.join(B,'test-ref');
 let ok=0, bad=0; const t=(c,m,info)=>{ if(c){ ok++; console.log('  ✓',m,info!==undefined&&info!==null?JSON.stringify(info):''); } else { bad++; console.log('  ✗',m,info!==undefined&&info!==null?JSON.stringify(info):''); } };
 if(!existsSync(ZIP)){ console.error('FEHLER: '+ZIP+' fehlt — erst desktop/build-desktop.sh'); process.exit(2); }
 // Geprüft wird der gepinnte Archiv-Hash wie in build-desktop.sh — sonst liefe die Prüfung gegen ein beliebiges Archiv dieses Namens
-{ const h=createHash('sha256').update(readFileSync(ZIP)).digest('hex');
+const ZIP_BYTES=readFileSync(ZIP);   // genau diese Bytes werden unten entpackt (v1.7), nicht der Stand des Caches Sekunden später
+{ const h=createHash('sha256').update(ZIP_BYTES).digest('hex');
   if(h!==EL_SHA){ console.error('FEHLER: Hash von '+ZIP+' ist '+h+', gepinnt '+EL_SHA); process.exit(2); } }
 
 // Aufbau: web/dist frisch, unveränderte Hülle + Prüfprogramm, Electron aus dem gepinnten Archiv (ohne Fuses — sonst kein fremder Einstieg)
@@ -29,7 +30,7 @@ execFileSync(path.join(ROOT,'web','build.sh'),{stdio:'ignore'});
 const elVer=()=>{ try{ return readFileSync(path.join(EL_DIR,'version'),'utf8').trim(); }catch(_){ return ''; } };
 // Bei JEDEM Lauf frisch aus dem geprüften Archiv: ein vorhandenes test-electron/ mit passender version-Datei konnte ein beliebiges Programm
 // sein, das 44.7.2 meldet (Release-Audit v1.5 R1 a-A1)
-rmSync(EL_DIR,{recursive:true,force:true}); mkdirSync(EL_DIR,{recursive:true}); execFileSync('unzip',['-q',ZIP,'-d',EL_DIR]);
+rmSync(EL_DIR,{recursive:true,force:true}); mkdirSync(EL_DIR,{recursive:true}); writeFileSync(EL_DIR+'.zip',ZIP_BYTES); execFileSync('/usr/bin/unzip',['-q',EL_DIR+'.zip','-d',EL_DIR]); rmSync(EL_DIR+'.zip');
 if(elVer()!==EL_VER){ console.error('FEHLER: entpackte Engine ist '+elVer()+', erwartet '+EL_VER); process.exit(2); }
 rmSync(APP,{recursive:true,force:true}); mkdirSync(APP,{recursive:true});
 for(const f of ['main.js','preload.js','atomic.js','icon.png']) cpSync(path.join(D,f),path.join(APP,f));

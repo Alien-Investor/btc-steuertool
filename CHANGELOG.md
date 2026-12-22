@@ -30,6 +30,11 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   intern“. Das Finanzamt kann Umbuchungen und Bestände anfordern.
 - **Strengere Kontrolle vor dem Veröffentlichen:** Die fertige Android-App wird jetzt mit einem eigenen ZIP-Leser geprüft, der
   die Dateinamen so liest wie Android selbst und jeden mehrdeutigen Aufbau ablehnt. An der App ändert sich dadurch nichts.
+  Auch alles außerhalb des Web-Teils (Programmcode, Ressourcen, Manifest) ist jetzt auf feste Sollwerte geprüft, und nach dem
+  Hochladen werden die öffentlichen Dateien noch einmal geladen und mit den geprüften verglichen.
+- **Keine verschlüsselte Bibliotheksliste mehr in der APK:** Die Android-Bauwerkzeuge von Google legen ab Werk eine Liste der
+  verwendeten Programmbibliotheken in den Signaturbereich der App, verschlüsselt, sodass nur Google sie lesen kann. Sie enthielt
+  keine Nutzerdaten und wurde von der App nicht gesendet. Ab dieser Version ist sie abgeschaltet.
 - **CoinTracking/Blockpit mit „nokyc“ im Dateinamen** stuft die App jetzt als noKYC ein, wie bei den Wallet-Exporten und im CLI.
   Vorher galt die Datei als KYC: Wer das Auswahlfeld nicht umstellte, bekam diese Vorgänge in den Steuerreport und, bei einem Abgang
   im Jahr, in den Steuernachweis. Konten mit Namen wie Bisq oder RoboSats erkannte die App schon vorher.

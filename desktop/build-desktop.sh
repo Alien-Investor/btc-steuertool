@@ -3,6 +3,7 @@
 # → Flatpak ohne Netz, als User-Installation. Kein sudo, keine npm-Installationsskripte. Muster: Alien Pass desktop/build-desktop.sh.
 set -euo pipefail
 cd "$(dirname "$0")"
+export GIT_NO_REPLACE_OBJECTS=1   # git-Ersetzungen nie auswerten (v1.7), keine_ersetzungen stoppt sie zusätzlich
 # Release-Sperre (v1.5, Vorlage Alien Notes v1.14): alte Prüfdatei zuerst weg — ein abgebrochener Lauf hinterlässt keine gültige
 rm -f build/release/bundle.ok
 # Gebaut wird aus einem PRIVATEN Abbild von HEAD (git worktree), nie aus dem gemeinsamen Arbeitsbaum (Release-Audit v1.5 R2-1 #1, R2-2-2):
@@ -18,6 +19,7 @@ fi
 if [ "${STEUERTOOL_IM_ABBILD:-}" != 1 ] && git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no)" ] || { echo "FEHLER: nicht committete Änderungen — gebaut wird HEAD, erst committen." >&2; exit 1; }
   source "$REPO/release-quellen.sh"
+  keine_ersetzungen "$REPO" || exit 1
   abbild_vorpruefung desktop "$REPO" || exit 1   # nicht versionierte Eingaben, Reste abgebrochener Läufe (v1.6, Pass c-7/c-9)
   [ -d "$REPO/web/vendor" ] || { echo "FEHLER: web/vendor fehlt — web/vendor-setup.sh" >&2; exit 1; }
   mkdir -p "$ABBILD_ORT"; ABB="$(mktemp -d "$ABBILD_ORT/desktop.XXXXXX")"; abbild_lauf "$ABB"
@@ -44,6 +46,9 @@ if [ "${STEUERTOOL_IM_ABBILD:-}" = 1 ]; then   # nur im Abbild, nie im gemeinsam
     *) echo "FEHLER: STEUERTOOL_IM_ABBILD=1 nur im Abbild unter ~/.cache/btc-steuertool-abbild/" >&2; exit 1;; esac
 fi
 # ── ab hier im Abbild (oder Selbstbau ohne Git) ──
+# In main() (v1.7, Querfund Sachwert-Tresor run-12 #5): bash läse das Skript sonst Befehl für Befehl von der Platte, ein Build-Schritt könnte den Rest samt
+# Endkontrolle umschreiben. Bewusst nicht eingerückt.
+main() {
 
 EL_VER="44.7.2"
 EL_SHA="777b26a64aee3d185acb9f93c04782bb51eae7c2c61c793963ef24374e5a1539"   # electron-v44.7.2-linux-x64.zip (SHASUMS256.txt des Release, gegengeprüft mit checksums.json aus npm electron@44.7.2; v1.5, gleiche Engine wie Alien Pass v1.22, Sachwert-Tresor v3.11, Alien Notes v1.14, hier am 17.10.2026 geprüft)
@@ -53,7 +58,7 @@ ZIP="$CACHE/electron-v$EL_VER-linux-x64.zip"
 
 mkdir -p "$CACHE"
 if [ ! -f "$ZIP" ]; then
-  curl -fL --proto '=https' --tlsv1.2 -o "$ZIP.part" "https://github.com/electron/electron/releases/download/v$EL_VER/electron-v$EL_VER-linux-x64.zip"
+  curl -q -fL --proto '=https' --proto-redir '=https' --tlsv1.2 -o "$ZIP.part" "https://github.com/electron/electron/releases/download/v$EL_VER/electron-v$EL_VER-linux-x64.zip"
   mv "$ZIP.part" "$ZIP"
 fi
 echo "$EL_SHA  $ZIP" | sha256sum -c --quiet - || { echo "FEHLER: Hash des Electron-Archivs weicht ab — Build abgebrochen!"; exit 1; }
@@ -94,7 +99,12 @@ TAG="$VNAME"; [ "$DREV" = 1 ] || TAG="$VNAME-r$DREV"
 rm -rf build   # eigener Befehl: links von && griffe set -e nicht (R2-1 #5)
 [ ! -e build ] || { echo "FEHLER: desktop/build ließ sich nicht entfernen" >&2; exit 1; }
 mkdir -p build/app build/electron
-unzip -q "$ZIP" -d build/electron
+# Entpackt wird eine eigene Kopie, unmittelbar davor geprüft (v1.7, Tresor run-12 #6): zwischen der Prüfung oben und hier liegen npm ci und web/build.sh,
+# und der Cache-Ordner ist für jeden Prozess des Nutzers offen
+cp "$ZIP" build/electron.zip
+echo "$EL_SHA  build/electron.zip" | sha256sum -c --quiet - || { echo "FEHLER: Electron-Archiv hat sich seit der Prüfung geändert — Build abgebrochen!" >&2; exit 1; }
+/usr/bin/unzip -q build/electron.zip -d build/electron
+rm -f build/electron.zip
 rm -f build/electron/chrome-sandbox build/electron/resources/default_app.asar   # Sandbox kommt im Flatpak über zypak
 cp main.js preload.js atomic.js icon.png build/app/
 cp -r ../web/dist build/app/www
@@ -151,3 +161,5 @@ else
 fi
 echo "Bundle: desktop/build/release/$BUNDLE"; cat build/release/SHA256SUMS
 echo "Signieren (Nutzer): gpg --local-user 100F9E25BFAEA807DBC357D750C0D78583BFCB81 --armor --detach-sign desktop/build/release/SHA256SUMS"
+}
+main "$@"; exit $?

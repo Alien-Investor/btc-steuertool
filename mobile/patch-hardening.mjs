@@ -3,6 +3,7 @@
 //   1) Manifest: keine INTERNET-Berechtigung, allowBackup=false, dataExtractionRules (nichts sichern)
 //   2) MainActivity: FLAG_SECURE, WebView-Einstellungen enger als Capacitor-Standard, CSP-Header auch für den Worker
 //   3) Plugin SaveFile: Speichern über den Android-Speichern-Dialog (SAF ACTION_CREATE_DOCUMENT) — einzige Brücke zur Seite
+//   (dazu 1a: keine verschlüsselte Bibliotheksliste für Google im Signing Block)
 //   4) Plugin LinkGuard: keine Navigation; nur die feste Link-Liste und mailto an kontakt@ gehen nach außen
 // Link-Liste und CSP kommen aus desktop/main.js (eine Quelle für Flatpak und APK).
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
@@ -45,6 +46,15 @@ writeFileSync(MANIFEST, m);
 if (!/android:allowBackup="false"/.test(m) || /android\.permission\.INTERNET/.test(m) || !/android:dataExtractionRules="@xml\/data_extraction_rules"/.test(m))
   die('Manifest-Härtung unvollständig');
 if (/<uses-permission/.test(m)) die('Quell-Manifest deklariert eine Berechtigung');
+
+// ── 1a) Kein DEPENDENCY_INFO-Block (v1.7, Querfund Alien Notes run-13 #13): AGP legt sonst eine mit einem Google-Schlüssel verschlüsselte Liste der
+//        Bibliotheken in den Signing Block, die niemand außer Google lesen kann. build-apk.sh prüft den Block der fertigen APK.
+const GRADLE = 'android/app/build.gradle';
+const DEPINFO = '    dependenciesInfo {\n        includeInApk = false\n        includeInBundle = false\n    }\n';
+let g = readFileSync(GRADLE, 'utf8');
+if (!g.includes(DEPINFO)) g = g.replace(/^android \{\n/m, () => 'android {\n' + DEPINFO);
+writeFileSync(GRADLE, g);
+if (g.split(DEPINFO).length !== 2 || (g.match(/dependenciesInfo|includeInApk|includeInBundle/g) || []).length !== 3) die('dependenciesInfo nicht genau einmal abgeschaltet');
 
 // ── 1b) config.xml (von cap sync erzeugt): kein Live-Update-Basispfad. Ohne das könnte Seiten-JS über das Kernplugin
 //        WebView (setServerBasePath + persistServerBasePath) einen anderen Ordner dauerhaft als App-Ursprung setzen (Audit run-1).

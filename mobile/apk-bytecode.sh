@@ -1,6 +1,7 @@
 # mobile/apk-bytecode.sh — Bytecode-Endkontrolle der fertigen APK (v1.6, Querfunde Alien Pass v1.23 d-1…d-6, r2d-1/-2, nb-1).
 # Eingebunden von build-apk.sh (Endkontrolle), steht in release-quellen.sh (apk). Auch als Werkzeug aufrufbar:
-#   bash mobile/apk-bytecode.sh <apk>   prüft eine fertige APK, legt die Ist-Fassung nach mobile/build/apk-bytecode.ist
+#   bash mobile/apk-bytecode.sh <apk>   prüft eine fertige APK, legt die Ist-Fassungen nach mobile/build/apk-bytecode.ist und apk-eintraege.ist
+# Seit v1.7 auch alles außerhalb von assets/ und das Manifest (ein_pruefen, apk-eintraege.pin) und der Signing Block (sigblock_ok).
 #
 # Bis v1.5 sah die Endkontrolle nur, ob die Plugin-Klassen und einige Zeichenketten vorkommen, und in onCreate 8192 → Window.addFlags. Grün blieben
 # (gemessen an Dump-Mutanten der 1.6-Test-APK): setFlags direkt nach addFlags, ein Sprung über addFlags, addFlags auf einem fremden Fenster, LinkGuard
@@ -143,6 +144,42 @@ ${BC_PKG}SaveFilePlugin; method save Lcom/getcapacitor/PluginMethod;" ] || { ech
   echo "Bytecode = $(basename "$pin") ($(grep -c '^## ' "$dir/ist.txt") Methoden wörtlich), Regeln a1–a8 OK."
 }
 
+# ein_pruefen <apk> <ordner> <pin-datei> <VERSION-datei>: alles außerhalb von assets/ wörtlich (v1.7, Querfunde Alien Notes run-13 #3/#9). Vorher blieben an der
+# fertigen APK grün (gemessen): eine fremde .so, ein classes3.dex mit clearFlags in einem anderen Paket, eine Zusatzdatei, Backup-Regeln mit include statt
+# exclude, protectionLevel normal. Gebunden sind sha256 + Name jedes Eintrags (dazu assets/dexopt/; der Rest von assets/ über apk_inhalt) und das ganze
+# Manifest als aapt-Baum, versionCode/versionName gegen VERSION geprüft und maskiert — die Pin-Datei gilt über Versionen hinweg. <ordner> aus bc_dumps.
+ein_pruefen() {
+  local apk="$1" dir="$2" pin="$3" ver="$4" zs vc vn sig
+  zs="$(zip_lesen --zip-summen "$apk")" || { echo "FEHLER: APK-Einträge nicht lesbar (zip-leser.mjs)"; return 1; }
+  vn="$(sed -n 's/^VERSION_NAME=//p' "$ver" | tr -d '[:space:]')"; vc="$(printf '0x%x' "$(sed -n 's/^VERSION_CODE=//p' "$ver" | tr -d '[:space:]')")"
+  [ "$(grep -cE '^ +A: android:version(Code|Name)\(' "$dir/man.txt" || true)" = 2 ] \
+    && grep -qxE " +A: android:versionCode\\(0x0101021b\\)=\\(type 0x10\\)$vc" "$dir/man.txt" \
+    && grep -qxE " +A: android:versionName\\(0x0101021c\\)=\"${vn//./\\.}\" \\(Raw: \"${vn//./\\.}\"\\)" "$dir/man.txt" \
+    || { echo "FEHLER: versionCode/versionName der APK ≠ VERSION ($vn/$vc)"; return 1; }
+  sig="$(grep -E '^[0-9a-f]{64}  META-INF/[^/]+\.(SF|RSA|DSA|EC|MF)$' <<<"$zs" | awk '{print $2}' | tr '\n' ' ' || true)"
+  {
+    echo "# APK außerhalb von assets/ (mobile/apk-bytecode.sh erzeugt, nie von Hand ändern)"
+    echo "# Signaturdateien: $sig"
+    echo "# Einträge"
+    awk '($2 !~ /^assets\// || $2 ~ /^assets\/dexopt\//) && $2 != "AndroidManifest.xml" && $2 !~ /^META-INF\/[^\/]+\.(SF|RSA|DSA|EC|MF)$/' <<<"$zs"
+    echo "# Manifest (versionCode/versionName geprüft und maskiert)"
+    sed -E 's/^( +A: android:versionCode\(0x0101021b\)=).*$/\1VC/; s/^( +A: android:versionName\(0x0101021c\)=).*$/\1VN/' "$dir/man.txt"
+  } > "$dir/eintraege.txt"
+  if ! cmp -s "$pin" "$dir/eintraege.txt"; then
+    echo "FEHLER: Einträge/Manifest der APK ≠ $(basename "$pin") — Unterschied (Anfang):"
+    diff -U0 "$pin" "$dir/eintraege.txt" | head -40 || true
+    echo "  Ist-Fassung: mobile/build/apk-eintraege.ist. Nur bewusst übernehmen (docs/RELEASE.md)."
+    return 1
+  fi
+  echo "Einträge außerhalb assets/ und Manifest = $(basename "$pin") ($(grep -cE '^[0-9a-f]{64}  ' "$dir/eintraege.txt") Einträge)."
+}
+# sigblock_ok <apk>: im Signing Block nur die v2-Signatur und die Null-Füllung, kein DEPENDENCY_INFO 504b4453 (patch-hardening.mjs 1a) und nichts Unbekanntes
+sigblock_ok() {
+  local s; s="$(zip_lesen --sig-block "$1" | tr '\n' ' ')" || { echo "FEHLER: APK Signing Block nicht lesbar"; return 1; }
+  [ "$s" = "7109871a " ] || [ "$s" = "7109871a 42726577 " ] || { echo "FEHLER: APK Signing Block trägt mehr als die v2-Signatur (${s% }; 504b4453 = Bibliotheksliste für Google)"; return 1; }
+  echo "Signing Block: nur v2-Signatur."
+}
+
 # Als Werkzeug: bash mobile/apk-bytecode.sh <apk>
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   set -euo pipefail
@@ -154,6 +191,8 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
   bc_dumps "$APKARG" "$W" "$ANDROID_HOME/build-tools/34.0.0"
   rc=0; bc_pruefen "$W" apk-bytecode.pin ../desktop/main.js || rc=$?
-  mkdir -p build; cp "$W/ist.txt" build/apk-bytecode.ist 2>/dev/null || true
+  ein_pruefen "$APKARG" "$W" apk-eintraege.pin ../VERSION || rc=$?
+  sigblock_ok "$APKARG" || rc=$?
+  mkdir -p build; cp "$W/ist.txt" build/apk-bytecode.ist 2>/dev/null || true; cp "$W/eintraege.txt" build/apk-eintraege.ist 2>/dev/null || true
   exit "$rc"
 fi

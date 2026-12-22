@@ -3,6 +3,7 @@
 # Voraussetzung: ~/Apps/android-build/env.sh (Toolchain) + Keystore (einmalig mobile/make-keystore.sh). Muster: Alien Pass build-apk.sh.
 set -euo pipefail
 cd "$(dirname "$0")"
+export GIT_NO_REPLACE_OBJECTS=1   # git-Ersetzungen nie auswerten (v1.7), keine_ersetzungen stoppt sie zusätzlich
 # Release-Sperre (v1.5, Vorlage Alien Pass v1.22 / Alien Notes v1.14): alte Prüfdateien ZUERST weg, vor jeder anderen Prüfung — ein abgebrochener
 # Lauf (auch am Keystore oder am Capacitor-Pin) hinterlässt keine gültige. make-release.sh lädt nur eine APK mit passender .ok hoch.
 rm -f build/release/*.ok
@@ -17,6 +18,7 @@ if [ "${STEUERTOOL_IM_ABBILD:-}" != 1 ]; then
   git -C "$REPO" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "FEHLER: kein Git-Stand — die APK wird nur aus einem Abbild von HEAD gebaut"; exit 1; }
   [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no)" ] || { echo "FEHLER: nicht committete Änderungen — gebaut wird HEAD, erst committen."; exit 1; }
   source "$REPO/release-quellen.sh"
+  keine_ersetzungen "$REPO" || exit 1
   abbild_vorpruefung apk "$REPO" || exit 1   # nicht versionierte Eingaben, Reste abgebrochener Läufe (v1.6, Pass c-7/c-9)
   [ -d "$REPO/web/vendor" ] || { echo "FEHLER: web/vendor fehlt — web/vendor-setup.sh"; exit 1; }
   mkdir -p "$ABBILD_ORT"; ABB="$(mktemp -d "$ABBILD_ORT/apk.XXXXXX")"; abbild_lauf "$ABB"
@@ -27,7 +29,7 @@ if [ "${STEUERTOOL_IM_ABBILD:-}" != 1 ]; then
   echo "Abbild von HEAD $(git -C "$ABB/repo" rev-parse --short HEAD): $ABB/repo"
   rc=0; STEUERTOOL_IM_ABBILD=1 bash "$ABB/repo/mobile/build-apk.sh" || rc=$?
   cp "$ABB/repo/mobile/gradle-build.log" gradle-build.log 2>/dev/null || true
-  [ "$rc" = 0 ] || { mkdir -p build; cp "$ABB/repo/mobile/build/apk-bytecode.ist" build/ 2>/dev/null || true; }   # Bytecode-Abweichung zum Ansehen
+  [ "$rc" = 0 ] || { mkdir -p build; cp "$ABB/repo/mobile/build/"apk-*.ist build/ 2>/dev/null || true; }   # Bytecode-Abweichung zum Ansehen
   [ "$rc" = 0 ] || { echo "FEHLER: Build im Abbild gescheitert (rc=$rc)"; exit "$rc"; }
   F="btc-steuertool-$(sed -n 's/^VERSION_NAME=//p' "$ABB/repo/VERSION" | tr -d '[:space:]').apk"; mkdir -p build/release
   cp "$ABB/repo/mobile/build/release/$F" "$ABB/repo/mobile/build/release/$F.sha256" build/release/
@@ -40,14 +42,18 @@ fi
 case "$(pwd -P)/" in "$(realpath -m "$HOME/.cache/btc-steuertool-abbild")"/*) ;;
   *) echo "FEHLER: STEUERTOOL_IM_ABBILD=1 nur im Abbild unter ~/.cache/btc-steuertool-abbild/"; exit 1;; esac
 # ── ab hier im Abbild ──
+# Der innere Lauf steht in main() (v1.7, Querfund Sachwert-Tresor run-12 #5): bash liest ein Skript sonst Befehl für Befehl von der Platte, ein Build-Schritt
+# (npm, Gradle-Plugin) könnte den Rest samt Endkontrolle umschreiben. Bewusst nicht eingerückt.
+main() {
 # Prüfsummen aller Quellen VOR dem Build (Liste: release-quellen.sh): die .ok trägt genau den Stand, aus dem gebaut wurde; ändert sich
 # eine Quelle während des Builds, gibt es keine .ok
 source ../release-quellen.sh
+source ./apk-bytecode.sh   # hier, nicht erst nach Gradle (v1.7): die Prüffunktionen stehen im Speicher, bevor fremder Code läuft
 ZIP_LESER="$(realpath ../zip-leser.mjs)"   # APK und Beispiel-ZIP liest nur der eigene Leser (v1.7, Querfund #10)
 kein_infozip build-apk.sh apk-bytecode.sh ../release-quellen.sh ../make-release.sh || exit 1
 SUMS0="$(cd .. && quellen_summen apk)" || { echo "FEHLER: Quellenliste unvollständig (release-quellen.sh)"; exit 1; }
 CERT_HEX="26c5e094a8b7650ca665014d0c3a8ba682b17c05f53c6cdef055d07ce984bf0b"   # Release-Zertifikat (wie make-release.sh)
-source ~/Apps/android-build/env.sh
+umgebung_lesen || exit 1   # nur die zwei Pfade; env.sh selbst gilt nur im Gradle-Aufruf
 KEYPROPS="$HOME/.android-keys/steuertool-keystore.properties"
 [ -f "$KEYPROPS" ] || { echo "FEHLER: $KEYPROPS fehlt (einmalig mobile/make-keystore.sh)."; exit 1; }
 
@@ -83,7 +89,7 @@ python3 -P icons.py   # -P: kein Modul aus mobile/ vor der Standardbibliothek (R
 node patch-signing.mjs
 node patch-hardening.mjs
 
-( cd android && ./gradlew assembleRelease --no-daemon -q ) > gradle-build.log 2>&1 || { tail -30 gradle-build.log; echo "FEHLER: Gradle-Build"; exit 1; }
+( source ~/Apps/android-build/env.sh; cd android && ./gradlew assembleRelease --no-daemon -q ) > gradle-build.log 2>&1 || { tail -30 gradle-build.log; echo "FEHLER: Gradle-Build"; exit 1; }
 APK="android/app/build/outputs/apk/release/app-release.apk"
 [ -f "$APK" ] || { echo "FEHLER: $APK fehlt"; exit 1; }
 APKSUM0="$(sha256sum "$APK" | cut -d' ' -f1)"   # Hash VOR der Endkontrolle: die .ok gilt nur für genau diese Bytes
@@ -109,14 +115,18 @@ DEPLOY_OK=0; for x in $RESXML; do D="$("$BT/aapt" dump xmltree "$APK" "$x" 2>/de
 [ "$DEPLOY_OK" = 1 ] || { echo "FEHLER: DisableDeploy fehlt in der APK-config.xml!"; exit 1; }
 # Bytecode, Komponenten, Plugin-Liste und Capacitor-Konfiguration der FERTIGEN APK (v1.6, Querfunde Alien Pass v1.23 d-1…d-6, r2d-1/-2): Regeln +
 # App-Code wörtlich gegen apk-bytecode.pin (Einzelheiten im Kopf von apk-bytecode.sh). Bei Abweichung liegt die Ist-Fassung in build/apk-bytecode.ist.
-source ./apk-bytecode.sh
 BCD="$(mktemp -d)"
 bc_dumps "$APK" "$BCD" "$BT" && bc_pruefen "$BCD" apk-bytecode.pin ../desktop/main.js \
   || { mkdir -p build; cp "$BCD/ist.txt" build/apk-bytecode.ist 2>/dev/null || true; rm -rf "$BCD"; echo "FEHLER: Bytecode-Endkontrolle der APK"; exit 1; }
+# Alles außerhalb von assets/, das ganze Manifest und der Signing Block (v1.7, Querfunde Alien Notes run-13 #3/#9/#13)
+ein_pruefen "$APK" "$BCD" apk-eintraege.pin ../VERSION \
+  || { mkdir -p build; cp "$BCD/eintraege.txt" build/apk-eintraege.ist 2>/dev/null || true; rm -rf "$BCD"; echo "FEHLER: Einträge-Endkontrolle der APK"; exit 1; }
+sigblock_ok "$APK" || exit 1
 rm -rf "$BCD"
 grep -q "Content-Security-Policy" android/app/src/main/assets/public/index.html || { echo "FEHLER: CSP-Meta fehlt in der eingebetteten index.html"; exit 1; }
-"$BT/apksigner" verify "$APK" >/dev/null || { echo "FEHLER: Signatur ungültig"; exit 1; }
-CERT="$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null | grep -m1 'SHA-256 digest' | awk '{print $NF}' || true)"
+apksigner verify "$APK" >/dev/null || { echo "FEHLER: Signatur ungültig"; exit 1; }
+# alle Zeilen, nicht nur die erste: ein zweiter Signierer fällt so auf
+CERT="$(apksigner verify --print-certs "$APK" 2>/dev/null | grep 'certificate SHA-256 digest' | awk '{print $NF}' || true)"
 [ "$CERT" = "$CERT_HEX" ] || { echo "FEHLER: APK nicht mit dem Release-Zertifikat signiert (${CERT:-keins})"; exit 1; }
 echo "APK-Endkontrolle OK (keine Berechtigung, nicht debuggable, kein Backup, eine Activity, SaveFile + LinkGuard, CSP, FLAG_SECURE, Bytecode wörtlich, Konfiguration exakt)."
 
@@ -139,5 +149,7 @@ lock_gleich . || { echo "FEHLER: node_modules hat sich während des Builds geän
 ( cd build/release && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256" )
 { echo "$APKSUM0"; echo "$SUMS0"; } > "$OUT.ok"
 echo "Prüfdatei: $OUT.ok ($(($(wc -l < "$OUT.ok") - 1)) Quellen)"
-"$BT/apksigner" verify --print-certs "$OUT" | grep -E "SHA-256 digest" | head -1
+apksigner verify --print-certs "$OUT" | grep -E "SHA-256 digest" | head -1
 ls -lh "$OUT"
+}
+main "$@"; exit $?

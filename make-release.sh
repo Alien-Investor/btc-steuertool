@@ -11,6 +11,11 @@ cd "$(dirname "$0")"
 main() {
 case "${1:-}" in ""|--pruefen|--nur-seite|--nur-server) ;; *) echo "FEHLER: unbekannter Schalter ${1} (erlaubt: --pruefen, --nur-seite, --nur-server)"; exit 1;; esac
 [ "$#" -le 1 ] || { echo "FEHLER: höchstens ein Schalter"; exit 1; }
+export GIT_NO_REPLACE_OBJECTS=1   # git-Ersetzungen nie auswerten (v1.7): der Tag zeigte sonst lokal einen anderen Inhalt als auf GitHub
+# rsync und curl ohne die Konfiguration des Nutzers (v1.7, Querfunde Sachwert-Tresor run-12 #4, Alien Notes run-13): ein Alias in ~/.popt machte aus dem Upload
+# einen Trockenlauf mit Exit 0, ~/.curlrc lenkte die Kontrollen auf eine andere Adresse (beides gemessen). ssh nimmt sein ~/.ssh aus der Benutzerdatenbank.
+rsync() { HOME=/nonexistent command rsync "$@"; }
+holen() { /usr/bin/env -i PATH="$PATH" curl -q --proto =https --proto-redir =https -sL "$@"; }
 
 OWNER="Alien-Investor"
 REPO="btc-steuertool"
@@ -68,6 +73,7 @@ tag_unveraendert() { [ "$(git rev-parse -q --verify "refs/tags/$TAG" || true)" =
 for f in make-release.sh release-quellen.sh; do cmp -s "$f" <(git show "$TC:$f") || { echo "FEHLER: $f im Arbeitsbaum ≠ $TAG"; exit 1; }; done
 source <(git show "$TC:release-quellen.sh")
 kein_infozip make-release.sh release-quellen.sh || exit 1   # beide sind an dieser Stelle = Tag
+keine_ersetzungen . || exit 1
 cmp -s VERSION <(git show "$TC:VERSION") || { echo "FEHLER: VERSION im Arbeitsbaum ≠ $TAG"; exit 1; }
 
 # ── Release-Sperre: APK ──
@@ -76,11 +82,9 @@ cmp -s VERSION <(git show "$TC:VERSION") || { echo "FEHLER: VERSION im Arbeitsba
 # danach nicht mehr unbemerkt austauschen. Alle Uploads nehmen $SAPK bzw. die Kopien in $DST.
 [ -f "$APK" ] || { echo "FEHLER: $APK fehlt – erst mobile/build-apk.sh"; exit 1; }
 # Aus env.sh nur die beiden Pfade, nicht deren PATH: ein dort vorangestellter Ordner könnte cmp, sha256sum … der Prüfungen ersetzen
-# (Release-Audit v1.5 R1 b-H8). apksigner braucht java — es bekommt JAVA_HOME/bin nur für den eigenen Aufruf.
-eval "$(bash -c 'source ~/Apps/android-build/env.sh >/dev/null 2>&1; printf "ANDROID_HOME=%q\nJAVA_HOME=%q\n" "$ANDROID_HOME" "${JAVA_HOME:-}"')"
-[ -n "$ANDROID_HOME" ] && [ -n "$JAVA_HOME" ] || { echo "FEHLER: ANDROID_HOME/JAVA_HOME aus ~/Apps/android-build/env.sh nicht lesbar"; exit 1; }
+# (Release-Audit v1.5 R1 b-H8). Als reine Daten, nie per eval (v1.7); apksigner läuft mit leerer Umgebung (beides release-quellen.sh).
+umgebung_lesen || exit 1
 BT="$ANDROID_HOME/build-tools/34.0.0"
-apksigner() { PATH="$JAVA_HOME/bin:$PATH" "$BT/apksigner" "$@"; }
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 # Der eigene ZIP-Leser AUS DEM TAG (v1.7, Querfund #10): liest die APK mit Rohnamen wie Android, nie Info-ZIP
 ZIP_LESER="$STAGE/zip-leser.mjs"; git show "$TC:zip-leser.mjs" > "$ZIP_LESER" 2>/dev/null && [ -s "$ZIP_LESER" ] || { echo "FEHLER: zip-leser.mjs in $TAG nicht lesbar"; exit 1; }
@@ -88,7 +92,7 @@ SAPK="$STAGE/$FILE"; cp "$APK" "$SAPK"; SOK="$STAGE/apk.ok"; cp "$APK.ok" "$SOK"
 OKSUM="$(head -1 "$SOK" || true)"   # 1. Zeile = APK, danach die Quellen-Summen
 [[ "$OKSUM" =~ ^[0-9a-f]{64}$ ]] && [ "$(sha256sum "$SAPK" | cut -d' ' -f1)" = "$OKSUM" ] \
   || { echo "FEHLER: APK ohne bestandene Endkontrolle oder danach verändert – erst mobile/build-apk.sh"; exit 1; }
-CERT="$(apksigner verify --print-certs "$SAPK" 2>/dev/null | grep -m1 'SHA-256 digest' | awk '{print $NF}' || true)"
+CERT="$(apksigner verify --print-certs "$SAPK" 2>/dev/null | grep 'certificate SHA-256 digest' | awk '{print $NF}' || true)"   # alle Zeilen: genau EIN Signierer
 [ "$CERT" = "$CERT_HEX" ] || { echo "FEHLER: APK nicht mit dem Release-Zertifikat signiert (${CERT:-keins})"; exit 1; }
 BADGE="$("$BT/aapt" dump badging "$SAPK" 2>/dev/null || true)"
 # feste Zeichenkette, nicht Regex — sonst passte jeder Punkt auf jedes Zeichen (Release-Audit R1 b-H4)
@@ -109,6 +113,7 @@ echo "APK an $TAG gebunden."
 # Ein Release trägt IMMER APK + Bundle (ein Release ohne APK bräche Obtainium).
 for f in "$BUNDLE" SHA256SUMS SHA256SUMS.asc bundle.ok; do [ -f "$DREL/$f" ] || { echo "FEHLER: $DREL/$f fehlt – erst desktop/build-desktop.sh und signieren"; exit 1; }; done
 DST="$STAGE/desktop"; mkdir -p "$DST"; for f in "$BUNDLE" SHA256SUMS SHA256SUMS.asc bundle.ok; do cp "$DREL/$f" "$DST/$f"; done
+IDXSUM=""; DSUMS="$(cd "$DST" && sha256sum "$BUNDLE" SHA256SUMS SHA256SUMS.asc bundle.ok)"   # sofort, vor jeder Prüfung (kopien_ok)
 [ "$(grep -c . "$DST/SHA256SUMS" || true)" = 1 ] && grep -qxF "$(sha256sum "$DST/$BUNDLE" | cut -d' ' -f1)  $BUNDLE" "$DST/SHA256SUMS" \
   || { echo "FEHLER: SHA256SUMS hat nicht genau eine Zeile für $BUNDLE"; exit 1; }
 # Signatur nur mit dem Release-Schlüssel aus dem Tag (gpgv, eigener Schlüsselbund) und am Hauptschlüssel-Fingerabdruck der VALIDSIG-Zeile —
@@ -134,20 +139,54 @@ PIN="electron $(sed -n 's/^EL_VER="\([0-9.]*\)"$/\1/p' <<<"$TBS") $(sed -n 's/^E
 quellen_an_tag "$DST/bundle.ok" 3 desktop "$TC" || exit 1
 echo "Desktop-Bundle an $TAG gebunden (${PIN% *})."
 
+# ── Kopien und öffentliche Dateien (v1.7, Querfunde Sachwert-Tresor run-12 #3/#12) ──
+# Hashes der Kopien gelten ab dem Kopieren: zwischen Prüfung und Upload laufen noch java, gpgv und gh — in der Trockenprobe tauschte ein Schein-apksigner
+# die geprüfte APK danach gegen eine alte, und die ging mit Erfolgsmeldung hoch. kopien_ok läuft darum vor JEDEM Upload.
+kopien_ok() { [ "$(sha256sum < "$SAPK" | cut -d' ' -f1)" = "$OKSUM" ] && [ "$(cd "$DST" && sha256sum "$BUNDLE" SHA256SUMS SHA256SUMS.asc bundle.ok)" = "$DSUMS" ] \
+    && { [ -z "$IDXSUM" ] || [ "$(sha256sum < "$STAGE/index.html" | cut -d' ' -f1)" = "$IDXSUM" ]; } \
+    || { echo "FEHLER: geprüfte Kopie (APK, Desktop-Datei oder Download-Seite) nach der Prüfung verändert — Abbruch, nichts weiter hochgeladen"; exit 1; }; }
+# … und nach jedem Upload werden die öffentlichen Dateien anonym geladen und verglichen: ein Tausch WÄHREND gh/rsync lesen lässt sich vorher nicht sehen.
+# Laden und Hashen in einer Pipe (keine Zwischendatei); scheitert curl, ist das ein Ladefehler, nie „abweichend“.
+oeff_sum() { local s; if s="$(holen -f "$1" | sha256sum | cut -d' ' -f1)"; then printf '%s' "$s"; else printf 'LADEFEHLER'; fi; }
+nachkontrolle() {  # $1 = Basis-URL mit / am Ende; $2 = gh | ghvorab (--nur-server, vor dem Server-Upload) | server | seite
+  local weg="" laden="" h f got soll="$DSUMS"$'\n'"$OKSUM  $FILE"
+  [ "$2" != seite ] || soll="$IDXSUM  index.html"
+  while read -r h f; do [ "$f" != bundle.ok ] || continue
+    got="$(oeff_sum "$1$f")"; [ "$got" = "$h" ] || { if [ "$got" = LADEFEHLER ]; then laden+=" $f"; else weg+=" $f"; fi; }
+  done <<<"$soll"
+  if [ -n "$weg" ]; then echo "FEHLER: öffentlich liegt NICHT die geprüfte Fassung ($2):$weg"
+    case "$2" in
+      gh) echo "         Öffentlich ist nur das GitHub-Release. Sofort zurückziehen (gh release delete $TAG -R $GH_REPO), dann Ursache suchen — nicht einfach neu hochladen.";;
+      ghvorab) echo "         Server unberührt, nichts hochgeladen. Ursache suchen, ggf. gh release delete $TAG -R $GH_REPO und den vollen Weg.";;
+      server) echo "         Die Download-Seite zeigt noch auf die alte Version. Sofort zurückziehen: Server-Dateien ${NAME} löschen und gh release delete $TAG -R $GH_REPO, dann Ursache suchen.";;
+      seite) echo "         Sofort die alte Download-Seite zurück bzw. das Release zurückziehen, dann Ursache suchen.";;
+    esac; exit 1; fi
+  if [ -n "$laden" ]; then echo "FEHLER: Nachkontrolle ($2) – nicht ladbar:$laden (Netz oder HTTP-Fehler, z. B. 404)."
+    case "$2" in
+      gh) echo "         GitHub-Dateien ansehen, dann weiter mit ./make-release.sh --nur-server (prüft GitHub erneut).";;
+      ghvorab) echo "         GitHub-Release $TAG oder eine seiner Dateien fehlt (oder Netz) — nichts hochgeladen; erst den vollen Weg: ./make-release.sh";;
+      server) echo "         Erneut: ./make-release.sh --nur-server.";;
+      seite) echo "         Erneut: ./make-release.sh --nur-seite.";;
+    esac; exit 1; fi
+  echo "Nachkontrolle $2: öffentliche Dateien = geprüfte Fassung."
+}
+
+GH_REPO="$OWNER/$REPO"
 # Nur die Download-Seite neu schreiben und hochladen: ./make-release.sh --nur-seite — erst NACH der Release-Sperre,
 # und die APK auf dem Server muss byte-gleich die geprüfte lokale sein
 if [ "${1:-}" = "--nur-seite" ]; then
-  code=$(curl -s -o /dev/null -w '%{http_code}' -I "${DLURL}${FILE}" || true)
+  code=$(holen -o /dev/null -w '%{http_code}' -I "${DLURL}${FILE}" || true)
   [ "$code" = 200 ] || { echo "FEHLER: ${DLURL}${FILE} liefert $code – Seite würde ins Leere zeigen"; exit 1; }
-  SRVSUM="$( { curl -sf "${DLURL}${FILE}" || echo "curl-fehler"; } | sha256sum | cut -d' ' -f1)"
+  SRVSUM="$(oeff_sum "${DLURL}${FILE}")"
   [ "$SRVSUM" = "$OKSUM" ] || { echo "FEHLER: APK auf dem Server ist nicht die geprüfte lokale (${SRVSUM:0:12}…)"; exit 1; }
-  download_page "$STAGE/index.html"
+  download_page "$STAGE/index.html"; IDXSUM="$(sha256sum < "$STAGE/index.html" | cut -d' ' -f1)"
+  tag_unveraendert; kopien_ok
   rsync -a --no-o --no-g --chmod=F644 "$STAGE/index.html" "$DL" || { echo "FEHLER: Upload der Download-Seite gescheitert (ssh-add -l?)"; exit 1; }
+  nachkontrolle "$DLURL" seite
   echo "=== Download-Seite: ${DLURL} (Link auf ${FILE}) ==="
   exit 0
 fi
 
-GH_REPO="$OWNER/$REPO"
 gh auth status >/dev/null 2>&1 || { echo "FEHLER: gh nicht angemeldet (gh auth login)"; exit 1; }
 tag_github() {
   RTAG="$(git ls-remote --exit-code https://github.com/$GH_REPO.git "refs/tags/$TAG" | cut -f1 || true)"
@@ -172,13 +211,17 @@ ENDE=$(awk -v v="v${NAME}" '$1=="##" && $2==v {f=1;next} f && $1=="##" {print; e
 # den Lauf. Seit v1.6 (Pass c-3) OHNE Ausnahme für Markdown-Links und Kästchen: „- [ ] Gerätetest“, „[x]“, „[Bericht](#)“ und „[]“ gingen sonst in
 # die öffentliche Notiz. Ebenso <Wort> in spitzen Klammern („<Datum>“, „<Version>“ — GitHub verschluckt unbekannte Tags STILL; „< 1 s“ bleibt frei).
 # rc 1 = kein Treffer; ein Treffer (0) ODER ein grep-Fehler (2) stoppen. -z liest alles als einen Datensatz (mehrzeilig).
-PHRC=0; grep -qzP '\[[^\]]{0,300}\]|\{[^}]{1,80}\}|\?\?\?|\bX{2,}\b|\bvX\.Y\b|\b(?:YYYY|JJJJ)\b|\bTT\.MM\b|<[A-Za-zÄÖÜäöü][^<>\n]{0,40}>|(?i)\b(TODO|TBD|FIXME)\b' <<<"$CHANGES" || PHRC=$?
-[ "$PHRC" = 1 ] || { echo "FEHLER: Platzhalter im CHANGELOG-Abschnitt v${NAME} (oder Prüfung gescheitert, rc=$PHRC) – erst auflösen"; exit 1; }
-# Kein Codeblock im Abschnitt (v1.6, Pass c-3/r2c-3): JEDE Folge ``` oder ~~~ stoppt. Ein ~~~-Zaun oder ein Zaun aus ≥ 6 Backticks mit einer
+# Seit v1.7 (Tresor run-12 #8) auch <!…, <?… und </… (GitHub zeigt sie nicht an, die Lücke fiele nicht auf), Zahl-Entitäten und ein @ außerhalb von `…`
+# (benachrichtigt den Inhaber des Namens) samt unpaarigem oder maskiertem Backtick. Feste UTF-8-Locale: gezählt werden Zeichen, nicht Bytes.
+[ "$(LC_ALL=C.UTF-8 locale charmap 2>/dev/null)" = UTF-8 ] || { echo "FEHLER: Locale C.UTF-8 fehlt — die CHANGELOG-Regel zählte sonst Bytes"; exit 1; }
+PHRC=0; LC_ALL=C.UTF-8 grep -qzP '\[[^\]]{0,300}\]|\{[^}]{1,80}\}|\?\?\?|\bX{2,}\b|\bvX\.Y\b|\b(?:YYYY|JJJJ)\b|\bTT\.MM\b|<[A-Za-zÄÖÜäöü][^<>\n]{0,40}>|<[!?/]|&#|\\`|(?i)\b(TODO|TBD|FIXME)\b|&commat' <<<"$CHANGES" || PHRC=$?
+[ "$PHRC" = 1 ] && { ATRC=0; LC_ALL=C.UTF-8 grep -q '[@`]' <<<"$(sed -E 's/`[^`]*`//g' <<<"$CHANGES")" || ATRC=$?; [ "$ATRC" = 1 ] || PHRC=0; }
+[ "$PHRC" = 1 ] || { echo "FEHLER: Platzhalter, HTML-Kommentar, Entität oder @ / unpaariger Backtick außerhalb von \`…\` im CHANGELOG-Abschnitt v${NAME} (oder Prüfung gescheitert, rc=$PHRC) – erst auflösen"; exit 1; }
+# Kein Codeblock im Abschnitt (v1.6, Pass c-3/r2c-3): JEDE Folge ``` oder ~~~ stoppt (seit v1.7 schon ``: CommonMark paart nur gleich lange Folgen, die @-Regel oben einzelne). Ein ~~~-Zaun oder ein Zaun aus ≥ 6 Backticks mit einer
 # „## “-Zeile darin beendete den Schnitt oben still, und der offene Block machte die festen Teile der Notiz (Installation, Fingerabdruck,
 # Flatpak-Befehle) zu Code.
-ZRC=0; grep -qE '`{3}|~{3}' <<<"$CHANGES" || ZRC=$?
-[ "$ZRC" = 1 ] || { echo "FEHLER: CHANGELOG-Abschnitt v${NAME} enthält \`\`\` oder ~~~ (Codeblock; oder Prüfung gescheitert, rc=$ZRC) – erst auflösen"; exit 1; }
+ZRC=0; grep -qE '`{2}|~{3}' <<<"$CHANGES" || ZRC=$?
+[ "$ZRC" = 1 ] || { echo "FEHLER: CHANGELOG-Abschnitt v${NAME} enthält \`\` (auch \`\`\`) oder ~~~ (Codeblock; oder Prüfung gescheitert, rc=$ZRC) – erst auflösen"; exit 1; }
 BODY="## BTC Steuertool ${TAG}
 ${CHANGES}
 ---
@@ -213,8 +256,8 @@ if [ "${1:-}" = "--pruefen" ]; then
   echo "=== Release-Sperre bestanden: $FILE ($OKSUM), $BUNDLE, Tag $TAG ($TC) = GitHub. Nichts hochgeladen. ==="
   exit 0
 fi
-# Unmittelbar vor dem ersten Upload: Tag lokal und auf GitHub noch genau der geprüfte (R1 b-B5)
-tag_unveraendert; tag_github
+# Unmittelbar vor dem ersten Upload: Tag lokal und auf GitHub noch genau der geprüfte (R1 b-B5), Kopien unverändert (v1.7)
+tag_unveraendert; tag_github; kopien_ok
 
 # GitHub (Spiegel): die geprüften Kopien. ./make-release.sh --nur-server: GitHub-Release steht schon, nur die Server-Downloads nachholen —
 # mit allen Prüfungen oben; das GitHub-Release muss es geben und dieselben Dateien tragen
@@ -225,24 +268,24 @@ if [ "${1:-}" != "--nur-server" ]; then
     "$SAPK" "$DST/$BUNDLE" "$DST/SHA256SUMS" "$DST/SHA256SUMS.asc" \
     || { echo "FEHLER: GitHub-Release $TAG gescheitert (R1 b-H7) – auf GitHub nachsehen: ein halbes Release/Entwurf von Hand löschen"
          echo "         (gh release delete $TAG -R $GH_REPO), dann ./make-release.sh erneut. Server unverändert."; exit 1; }
+  nachkontrolle "https://github.com/$GH_REPO/releases/download/$TAG/" gh
   echo "=== GitHub fertig: https://github.com/$GH_REPO/releases/tag/$TAG ==="
 else
-  gh release download "$TAG" -R "$GH_REPO" -p "$FILE" -D "$STAGE/gh" >/dev/null 2>&1 || { echo "FEHLER: GitHub-Release $TAG oder dessen APK fehlt – erst den vollen Weg"; exit 1; }
-  [ "$(sha256sum "$STAGE/gh/$FILE" | cut -d' ' -f1)" = "$OKSUM" ] || { echo "FEHLER: APK im GitHub-Release $TAG ist nicht die geprüfte lokale"; exit 1; }
-  for f in "$BUNDLE" SHA256SUMS SHA256SUMS.asc; do
-    gh release download "$TAG" -R "$GH_REPO" -p "$f" -D "$STAGE/gh" >/dev/null 2>&1 && cmp -s "$STAGE/gh/$f" "$DST/$f" || { echo "FEHLER: $f im GitHub-Release $TAG fehlt oder ≠ lokal geprüft"; exit 1; }
-  done
+  nachkontrolle "https://github.com/$GH_REPO/releases/download/$TAG/" ghvorab
 fi
 
-# Server: Dateien zuerst, die Download-Seite (Obtainium-Quelle) danach, damit sie nie auf eine fehlende APK zeigt.
+# Server: Dateien zuerst, Nachkontrolle, erst dann die Download-Seite (Obtainium-Quelle): sie zeigt nie auf eine fehlende oder abweichende APK.
 echo "=> Server-Downloads: lade nach ${DL#*:} ..."
-download_page "$STAGE/index.html"
-if rsync -a --no-o --no-g --chmod=D755,F644 "$SAPK" "$DST/$BUNDLE" "$DST/SHA256SUMS" "$DST/SHA256SUMS.asc" "$DL" \
-   && rsync -a --no-o --no-g --chmod=F644 "$STAGE/index.html" "$DL"; then
-  echo "=== Server fertig: ${DLURL}${FILE}, Download-Seite ${DLURL} ==="
-else
-  echo "WARNUNG: Server-Upload fehlgeschlagen (ssh-add -l?) – GitHub-Release steht; nachholen mit ./make-release.sh --nur-server (nicht von Hand)."
-  exit 1   # ein gescheiterter Upload endet nie mit 0: das Release ist erst mit den Server-Dateien fertig
-fi
+download_page "$STAGE/index.html"; IDXSUM="$(sha256sum < "$STAGE/index.html" | cut -d' ' -f1)"
+tag_unveraendert; tag_github; kopien_ok
+# ein gescheiterter Upload endet nie mit 0: das Release ist erst mit den Server-Dateien fertig
+rsync -a --no-o --no-g --chmod=D755,F644 "$SAPK" "$DST/$BUNDLE" "$DST/SHA256SUMS" "$DST/SHA256SUMS.asc" "$DL" \
+  || { echo "WARNUNG: Server-Upload fehlgeschlagen (ssh-add -l?) – GitHub-Release steht; nachholen mit ./make-release.sh --nur-server (nicht von Hand)."; exit 1; }
+nachkontrolle "$DLURL" server
+kopien_ok
+rsync -a --no-o --no-g --chmod=F644 "$STAGE/index.html" "$DL" \
+  || { echo "WARNUNG: Upload der Download-Seite fehlgeschlagen (ssh-add -l?) – Release-Dateien stehen; nachholen mit ./make-release.sh --nur-seite."; exit 1; }
+nachkontrolle "$DLURL" seite
+echo "=== Server fertig: ${DLURL}${FILE}, Download-Seite ${DLURL} ==="
 }
 main "$@"; exit $?

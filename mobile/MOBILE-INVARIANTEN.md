@@ -16,6 +16,8 @@ Vor jeder Änderung an `mobile/` oder an der Weiche `DROID` in `web/index.html` 
   (`.wasm` muss `application/wasm` bleiben).
 
 ## Härtung (`patch-hardening.mjs`, Endkontrolle in `build-apk.sh` an der FERTIGEN APK)
+- **Nichts Fremdes außerhalb von `assets/`** (seit v1.7): Einträge und Manifest der fertigen APK = `mobile/apk-eintraege.pin`, im Signing Block nur die
+  v2-Signatur. `dependenciesInfo` bleibt abgeschaltet: Sonst legt das Android-Gradle-Plugin eine Bibliotheksliste in die APK, die nur Google entschlüsseln kann.
 - **Die fertige APK liest nur `zip-leser.mjs`** (Repo-Root, seit v1.7, Aufruf `zip_lesen` in `release-quellen.sh`), nie `unzip` und nie Python
   `zipfile`: Beide nehmen den Namen aus dem Unicode-Zusatzfeld 0x7075, Android den Rohnamen, eine präparierte APK zeigte der Prüfung sonst
   andere Inhalte als dem Gerät. Der Leser lehnt jeden mehrdeutigen ZIP-Aufbau ab (Regeln im Dateikopf, Tests `tests/test_zip_leser.py`),

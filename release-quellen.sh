@@ -9,7 +9,7 @@
 feste_quellen() {  # $1 = apk | desktop
   local gemeinsam="VERSION release-quellen.sh zip-leser.mjs web/index.html web/worker.js web/build.sh web/vendor-setup.sh web/vendor.sha256"
   case "$1" in
-    apk) printf '%s\n' $gemeinsam mobile/build-apk.sh mobile/apk-bytecode.sh mobile/apk-bytecode.pin mobile/build-www.sh mobile/patch-hardening.mjs mobile/patch-signing.mjs \
+    apk) printf '%s\n' $gemeinsam mobile/build-apk.sh mobile/apk-bytecode.sh mobile/apk-bytecode.pin mobile/apk-eintraege.pin mobile/build-www.sh mobile/patch-hardening.mjs mobile/patch-signing.mjs \
            mobile/capacitor.config.json mobile/apk-assets.sha256 mobile/icons.py mobile/package.json mobile/package-lock.json \
            desktop/main.js desktop/icon.png ;;
     desktop) printf '%s\n' $gemeinsam desktop/main.js desktop/preload.js desktop/atomic.js desktop/pack.mjs desktop/build-desktop.sh \
@@ -81,6 +81,23 @@ _hash() { sha256sum < "$1" | cut -d' ' -f1; }
 zip_lesen() { local n; [ -f "${ZIP_LESER:-}" ] || { echo "FEHLER: ZIP_LESER nicht gesetzt oder fehlt (zip-leser.mjs)" >&2; return 1; }
   n="$(command -v node)" || { echo "FEHLER: node fehlt (für zip-leser.mjs)" >&2; return 1; }
   env -i "$n" "$ZIP_LESER" "$@"; }
+# jq ohne ~/.jq (v1.7, Querfund Alien Notes run-13 #12): jq 1.7 lädt die Datei als Vorspann, „def keys: [];“ drehte die Konfigurationsprüfung (gemessen)
+jq() { HOME=/nonexistent command jq "$@"; }
+# umgebung_lesen: ANDROID_HOME und JAVA_HOME aus ~/Apps/android-build/env.sh als reine Daten (v1.7, Querfund Sachwert-Tresor run-12 #2/#13) — nie per eval oder
+# source in die prüfende Shell: eine printf-Funktion dort ersetzte Prüffunktionen (gemessen), und ihr PATH stünde vor /usr/bin. Endmarke gegen leeren Wert.
+umgebung_lesen() {
+  local ev; ev="$(/bin/bash --noprofile --norc -p -c 'source ~/Apps/android-build/env.sh >/dev/null 2>&1; printf "%s\n%s\n." "${ANDROID_HOME:-}" "${JAVA_HOME:-}"')" || ev=""
+  case "$ev" in *$'\n.') ev="${ev%$'\n.'}" ;; *) ev="" ;; esac
+  ANDROID_HOME="${ev%%$'\n'*}"; JAVA_HOME="${ev#*$'\n'}"
+  [[ "$ev" == *$'\n'* && "$ANDROID_HOME" == /* && "$JAVA_HOME" == /* && "$ANDROID_HOME$JAVA_HOME" != *$'\n'* && -d "$ANDROID_HOME" && -x "$JAVA_HOME/bin/java" ]] \
+    || { echo "FEHLER: ANDROID_HOME/JAVA_HOME aus ~/Apps/android-build/env.sh nicht lesbar (zwei absolute Pfade erwartet)" >&2; return 1; }
+}
+# apksigner mit leerer Umgebung (v1.7, Notes run-13 #14): JAVA_TOOL_OPTIONS & Co. laden sonst einen Agenten, der die Zertifikatszeile fälschen kann
+apksigner() { /usr/bin/env -i PATH="$JAVA_HOME/bin:/usr/bin:/bin" "$ANDROID_HOME/build-tools/34.0.0/apksigner" "$@"; }
+# keine_ersetzungen <repo>: git-Ersetzungen (refs/replace, nie gepusht, git status bleibt leer) zeigten einen anderen Inhalt als der Commit auf GitHub (v1.7,
+# Tresor run-12 #1, gemessen). Der Aufrufer exportiert zusätzlich GIT_NO_REPLACE_OBJECTS=1.
+keine_ersetzungen() { [ -z "$(git -C "$1" for-each-ref --format='%(refname)' refs/replace/ 2>/dev/null || echo fehler)" ] \
+  || { echo "FEHLER: git-Ersetzungen im Repo (git for-each-ref refs/replace/) oder git nicht lesbar — erst prüfen und entfernen" >&2; return 1; }; }
 # kein_infozip <skript…>: Wächter gegen ein späteres Zurückfallen — in diesen Skripten steht außerhalb von Kommentaren kein Info-ZIP-Aufruf
 # (das hash-gepinnte Electron-Archiv in desktop/ ist ausgenommen). here-string statt Pipe: ein früher grep-Ausstieg verlöre unter pipefail den Treffer.
 kein_infozip() { local s t; for s in "$@"; do t="$(grep -v '^[[:space:]]*#' -- "$s")" && [ -n "$t" ] || { echo "FEHLER: $s nicht lesbar"; return 1; }

@@ -11,6 +11,7 @@
 //   --zip-cat <zip> <name>       Inhalt eines Eintrags
 //   --zip-dex <zip> <ordner>     classes*.dex der Wurzel in einen vorhandenen, leeren Ordner; gibt die Namen aus
 //   --zip-assets <zip> <ordner>  ebenso alles unter assets/
+//   --sig-block <apk>            IDs im APK Signing Block, je Zeile eine („kein“ ohne Block); Füllung nur aus Nullen, sonst Abbruch
 // Braucht node ab 22.2 (zlib.crc32); jeder Fehler endet mit Exit 1.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { inflateRawSync, crc32 } from 'node:zlib';
@@ -65,6 +66,27 @@ function readZip(apk) {
   const inhalt = entries.map((en) => data(en));   // JEDEN Eintrag sofort prüfen (Länge, CRC, Deflate-Verbrauch), nicht erst beim Lesen
   return { names: entries.map((x) => x.name), get: (name) => { const i = entries.findIndex((x) => x.name === name); return i < 0 ? null : inhalt[i]; } };
 }
+// APK Signing Block, wortgleich aus der Vorlage: IDs in Dateireihenfolge, Längen und Ende müssen aufgehen
+function sigBlock(apk) {
+  const b = readFileSync(apk), e = b.length - 22;
+  if (e < 0 || b.readUInt32LE(e) !== 0x06054b50 || b.readUInt16LE(e + 20) !== 0) throw new Error('EOCD nicht am Dateiende');
+  const cd = b.readUInt32LE(e + 16);
+  if (cd > e) throw new Error('Central Directory hinter der EOCD');
+  if (cd < 32 || b.toString('latin1', cd - 16, cd) !== 'APK Sig Block 42') return ['kein'];
+  const sz = Number(b.readBigUInt64LE(cd - 24)), st = cd - sz - 8;
+  if (st < 0 || Number(b.readBigUInt64LE(st)) !== sz) throw new Error('Kopf des Signing Blocks');
+  const ids = [];
+  let p = st + 8;
+  while (p < cd - 24) {
+    const len = Number(b.readBigUInt64LE(p));
+    if (len < 4 || p + 8 + len > cd - 24) throw new Error('Paar im Signing Block');
+    const id = b.readUInt32LE(p + 8).toString(16).padStart(8, '0');
+    if (id === '42726577' && (b.subarray(p + 12, p + 8 + len).some((x) => x !== 0) || (sz + 8) % 4096 !== 0)) throw new Error('Füllung des Signing Blocks nicht nur Nullen bzw. nicht auf 4096 gerundet');
+    ids.push(id); p += 8 + len;
+  }
+  if (p !== cd - 24) throw new Error('Ende des Signing Blocks');
+  return ids;
+}
 const MODUS = process.argv[2] || '';
 const a = process.argv.slice(3), leer = (d) => { if (!existsSync(d) || readdirSync(d).length) throw new Error(`Zielordner fehlt oder ist nicht leer: ${d}`); };
 try {
@@ -79,5 +101,6 @@ try {
     leer(a[1]);
     for (const nm of z.names.filter((x) => re.test(x))) { const f = a[1] + '/' + nm; mkdirSync(f.slice(0, f.lastIndexOf('/')), { recursive: true }); writeFileSync(f, z.get(nm), { flag: 'wx' }); out.push(nm); }
     process.stdout.write(out.sort().join('\n') + (out.length ? '\n' : ''));
+  } else if (MODUS === '--sig-block' && a.length === 1) { readZip(a[0]); process.stdout.write(sigBlock(a[0]).join('\n') + '\n');
   } else throw new Error(`unbekannter Prüfmodus oder falsche Argumente: ${process.argv.slice(2).join(' ')}`);
 } catch (err) { process.stderr.write(`FEHLER: ${err.message}\n`); process.exit(1); }
