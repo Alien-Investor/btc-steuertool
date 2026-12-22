@@ -216,7 +216,8 @@ with sync_playwright() as p:
     HELP = """() => { document.getElementById('help-btn').click();
       const ov = document.getElementById('help-overlay');
       return {mq: matchMedia('(hover:hover) and (pointer:fine)').matches, open: !ov.classList.contains('hidden'),
-              tall: ov.scrollHeight > ov.clientHeight, bar: (%s)(ov)}; }""" % BAR
+              tall: ov.scrollHeight > ov.clientHeight, bar: (%s)(ov), seite: innerWidth - document.documentElement.clientWidth,
+              halt: getComputedStyle(ov).overscrollBehaviorY}; }""" % BAR
     # quer: Überlauf des Menüs; abgeschnitten: Optionen, deren Text im eigenen Kasten nicht ganz sichtbar ist (Ellipse, R2-2 H-3)
     MENU = """() => { const m = document.getElementById('bug-menu');
       return {open: !m.classList.contains('hidden'), tall: m.scrollHeight > m.clientHeight, bar: (%s)(m),
@@ -252,6 +253,8 @@ with sync_playwright() as p:
         check(r["open"] and r["tall"], f"{name}: Handbuch offen und scrollbar")
         check(r["mq"] == bool(want), f"{name}: Medienbedingung {'trifft zu' if want else 'greift nicht'}")
         check(r["bar"] == want, f"{name}: Balken im Handbuch {r['bar']} px, erwartet {want}")
+        # v1.7: Seite hinter dem Handbuch ohne eigenen Balken, Scrollen läuft nicht auf sie durch (Mausrad/Markieren: desktop, Schritt „handbuch“)
+        check(r["seite"] == 0 and r["halt"] == "contain", f"{name}: Seite hinter dem Handbuch ohne zweiten Balken ({r['seite']} px, {r['halt']})")
         m = open_menu(pg, URL)
         check(m["open"] and m["tall"], f"{name}: Bug-Menü offen und scrollbar")
         check(m["bar"] == want, f"{name}: Balken im Bug-Menü {m['bar']} px, erwartet {want}")

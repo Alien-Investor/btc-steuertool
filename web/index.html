@@ -161,6 +161,9 @@
     /* Handbuch-Overlay (Kit app-design): eine Quelle für Web, Desktop (Flatpak) und APK — offline, kein Link nötig */
     .help-overlay { position:fixed; inset:0; background:rgba(0,8,6,.975); z-index:100; overflow-y:auto; -webkit-overflow-scrolling:touch; }
     [data-theme="soft"] .help-overlay { background:rgba(13,26,43,.985); }
+    /* Handbuch oder Bug-Dialog offen: Die Seite dahinter zeigte am Desktop ihren eigenen Scrollbalken neben dem des Overlays (v1.7, wie Sachwert-Tresor v3.12;
+       gemessen in der Hülle, verify-desktop Schritt „handbuch“). Scrollstand und Markieren per Maus bleiben. */
+    @media screen { html:has(:is(.help-overlay, .api-overlay):not(.hidden)) { overflow:hidden; } .help-overlay { overscroll-behavior:contain; } }
     .help-inner { max-width:760px; margin:0 auto; padding:0 18px 60px; }
     .help-head { display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0; background:inherit;
       padding:16px 0 12px; border-bottom:1px solid var(--neon-dim); margin-bottom:6px; z-index:2; }

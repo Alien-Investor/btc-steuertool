@@ -174,12 +174,46 @@ async function fresh(){
   R('Seite nach Klicks unverändert', win.webContents.getURL()==='app://steuertool/index.html');
 }
 
+// Handbuch mit genau einem Scrollbalken (v1.7, Querfund Alien Notes v1.15, Gerätetest Flatpak): die Seite dahinter zeigte ihren eigenen daneben. Eigener Schritt
+// mit echten Maus-Ereignissen: CSS an html kann das Markieren per Maus stören, und body hat selbst overflow-x — Scrollstand und Mausrad mitprüfen.
+async function handbuch(){
+  const wc=win.webContents, maus=(type,x,y,o={})=>wc.sendInputEvent({type,x:Math.round(x),y:Math.round(y),button:'left',clickCount:1,...o});
+  const lage=(id='help-overlay')=>js(`(()=>{const o=document.getElementById('${id}'),d=document.documentElement;return {seite:innerWidth-d.clientWidth,overlay:o.offsetWidth-o.clientWidth,y:Math.round(scrollY),body:document.body.scrollTop,oy:Math.round(o.scrollTop),offen:!o.classList.contains('hidden'),lang:d.scrollHeight>innerHeight+300};})()`);
+  const rad=async()=>{ for(let i=0;i<6;i++){ wc.sendInputEvent({type:'mouseWheel',x:400,y:400,deltaX:0,deltaY:-120,canScroll:true}); await sleep(60); } await sleep(500); };
+  // Ziehen über die Mitte eines Absatzes, dann muss Text genau dieses Absatzes markiert sein
+  const markiert=async sel=>{ const b=await js(`(()=>{getSelection().removeAllRanges();const n=document.querySelector('${sel}');n.scrollIntoView({block:'center'});const r=document.createRange();r.selectNodeContents(n);const c=r.getClientRects()[0];return {x:c.left,y:c.top+c.height/2,w:c.width};})()`);
+    await sleep(200); maus('mouseDown',b.x+3,b.y); for(let i=1;i<=8;i++){ maus('mouseMove',b.x+3+(b.w*.6)*i/8,b.y,{modifiers:['leftButtonDown']}); await sleep(30); } maus('mouseUp',b.x+3+b.w*.6,b.y); await sleep(150);
+    return js(`(()=>{const s=getSelection(),n=document.querySelector('${sel}');return {len:s.toString().length,drin:!!s.anchorNode&&n.contains(s.anchorNode)&&n.contains(s.focusNode)};})()`); };
+  // Die Startseite ist kaum länger als das Fenster: ein leerer Block am Ende gibt den Scroll-Prüfungen Weg (steht für eine Seite mit Ergebnissen)
+  await js(`document.fonts.ready.then(()=>{const d=document.createElement('div');d.style.height='1500px';document.body.append(d);scrollTo(0,250);return true;})`); await sleep(200);
+  const vor=await lage(); R('Seite: ein Scrollbalken, 250 px gescrollt', vor.seite===10&&vor.y===250&&vor.lang&&!vor.offen, vor);
+  await js(`openHelp()`); await sleep(200);
+  const auf=await lage(); R('Handbuch offen: nur sein eigener Scrollbalken, Seite dahinter ohne', auf.offen&&auf.seite===0&&auf.overlay===10&&auf.y===250&&auf.body===0, auf);
+  await rad(); const r1=await lage(); R('Mausrad scrollt das Handbuch', r1.oy>100&&r1.y===250&&r1.body===0, r1);
+  await js(`(()=>{const o=document.getElementById('help-overlay');o.scrollTop=o.scrollHeight;})()`); await sleep(200); await rad();
+  const r2=await lage(); R('Mausrad am Ende des Handbuchs bewegt die Seite dahinter nicht', r2.y===250&&r2.body===0, r2);
+  const m1=await markiert('#help-de p'); R('Text im Handbuch lässt sich mit der Maus markieren', m1.len>5&&m1.drin, m1);
+  const x=await js(`(()=>{const b=document.getElementById('help-close').getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};})()`);
+  maus('mouseDown',x.x,x.y); maus('mouseUp',x.x,x.y); await sleep(300);
+  const zu=await lage(); R('Nach dem Schließen: Scrollbalken und Scrollstand der Seite wie vorher', !zu.offen&&zu.seite===10&&zu.y===250&&zu.body===0, zu);
+  await rad(); const r3=await lage(); R('Mausrad scrollt danach wieder die Seite', r3.y>250&&r3.body===0, r3);
+  // Dasselbe im Bug-Dialog: im niedrigen Fenster scrollt er selbst, im hohen passt er ganz hinein und braucht gar keinen Balken
+  for(const [name,h,bar] of [['niedriges Fenster',560,10],['hohes Fenster',900,0]]){
+    win.setContentSize(1200,h); await until(`innerHeight===${h}`,3000); await js(`scrollTo(0,250)`); await js(`openBugReport()`); await sleep(300);
+    const b1=await lage('bug-overlay'); R(`Bug-Dialog, ${name}: kein Scrollbalken der Seite dahinter`, b1.offen&&b1.seite===0&&b1.overlay===bar&&b1.y===250&&b1.body===0, b1);
+    await rad(); await rad(); const b2=await lage('bug-overlay'); R(`Bug-Dialog, ${name}: Mausrad bewegt nur den Dialog`, (bar?b2.oy>50:b2.oy===0)&&b2.y===250&&b2.body===0, b2);
+    const m2=await markiert('#bug-subtext'); R(`Bug-Dialog, ${name}: Text lässt sich mit der Maus markieren`, m2.len>5&&m2.drin, m2);
+    await js(`closeBugReport()`); await sleep(200); const b3=await lage('bug-overlay'); R(`Bug-Dialog, ${name}: nach dem Schließen wie vorher`, !b3.offen&&b3.seite===10&&b3.y===250&&b3.body===0, b3);
+  }
+}
+
 app.whenReady().then(async()=>{
   let w=0; while(!(win=BrowserWindow.getAllWindows()[0])&&w++<100) await sleep(100);
   if(!win){ R('Fenster',false); app.exit(1); return; }
   if(win.webContents.isLoading()) await new Promise(r=>win.webContents.once('did-finish-load',r));
   try{
     if(STEP==='fresh') await fresh();
+    else if(STEP==='handbuch') await handbuch();
     else if(STEP==='hold'){ R('läuft',true); await sleep(Number(process.env.ST_HOLD||3000)); }
     else R('unbekannter Schritt '+STEP,false);   // ein vertippter Schrittname wäre sonst mit der Endmarke grün
     if(STEP!=='hold') R('Schritt vollständig',true);   // verify-desktop verlangt die Endmarke (Querfund Alien Notes v1.7 A-4)

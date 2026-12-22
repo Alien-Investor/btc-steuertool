@@ -38,6 +38,9 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
 - **CoinTracking/Blockpit mit „nokyc“ im Dateinamen** stuft die App jetzt als noKYC ein, wie bei den Wallet-Exporten und im CLI.
   Vorher galt die Datei als KYC: Wer das Auswahlfeld nicht umstellte, bekam diese Vorgänge in den Steuerreport und, bei einem Abgang
   im Jahr, in den Steuernachweis. Konten mit Namen wie Bisq oder RoboSats erkannte die App schon vorher.
+- **Nur noch ein Scrollbalken im Handbuch (Desktop):** Neben dem Scrollbalken des Handbuchs war der Balken der Seite dahinter zu
+  sehen. Außerdem scrollte das Mausrad am Ende des Handbuchs die Seite dahinter weiter, nach dem Schließen stand sie woanders.
+  Der Dialog „Bug melden“ zeigte in niedrigen Fenstern ebenfalls zwei Balken, auch das ist behoben.
 - **Eigene Symbole statt Schriftzeichen:** Pfeile, Haken, Warnzeichen und Download-Pfeile sind jetzt eigene Grafiken in
   Textfarbe. Ältere Samsung-Geräte zeigten Zeichen wie → ← ✓ ⚠ ⬇ als bunte Emoji-Kacheln. In der Auswahl des Dateityps
   steht bei nicht erkannten Dateien kein ✗ mehr vor dem Text, die rote Markierung bleibt.

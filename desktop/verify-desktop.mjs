@@ -71,6 +71,7 @@ const report=r=>{ if(/SIGNAL/.test(r.err)) t(false,'Schritt abgebrochen (Signal/
   if(r.rs.length&&!r.rs.some(x=>x.name==='Schritt vollständig')) t(false,'Schritt ohne Endmarke — Prüfprogramm vorzeitig beendet',{ms:r.ms}); };
 
 console.log('[1] Härtung, Weiche, Rechenkern, Links, Speichern');
+{ const r=await run('handbuch'); report(r); }   // Scrollbalken, Mausrad und Markieren in Handbuch und Bug-Dialog (v1.7)
 { const r=await run('fresh'); report(r);
   // Die version-Datei des Archivs reicht nicht: die laufende Hülle selbst muss die gepinnte Engine melden
   const ev=r.rs.find(x=>x.name==='Engine-Version');
