@@ -16,6 +16,12 @@ Vor jeder Änderung an `mobile/` oder an der Weiche `DROID` in `web/index.html` 
   (`.wasm` muss `application/wasm` bleiben).
 
 ## Härtung (`patch-hardening.mjs`, Endkontrolle in `build-apk.sh` an der FERTIGEN APK)
+- **Die fertige APK liest nur `zip-leser.mjs`** (Repo-Root, seit v1.7, Aufruf `zip_lesen` in `release-quellen.sh`), nie `unzip` und nie Python
+  `zipfile`: Beide nehmen den Namen aus dem Unicode-Zusatzfeld 0x7075, Android den Rohnamen, eine präparierte APK zeigte der Prüfung sonst
+  andere Inhalte als dem Gerät. Der Leser lehnt jeden mehrdeutigen ZIP-Aufbau ab (Regeln im Dateikopf, Tests `tests/test_zip_leser.py`),
+  `kein_infozip` stoppt einen Rückfall. `readZip` ist wortgleich mit Sachwert-Tresor v3.13. Lehnt er nach einem AGP-Update eine echte APK ab:
+  Aufbau ansehen, nie die Regel lockern oder auf `unzip` ausweichen. Von Hand mit `apksigner` signierte Proben haben eine Lücke vor dem
+  Signing Block und fallen deshalb durch, Gradle-Builds nicht (v1.0 bis v1.6 gemessen).
 - **Keine Berechtigung**, auch nicht INTERNET. Erlaubt ist nur die AndroidX-Signatur-Permission der App selbst. Pyodide, Stdlib, `src/*.py`
   und die Kurstabellen kommen aus der APK über Capacitors lokalen Server (`https://localhost`).
 - `allowBackup=false` + `dataExtractionRules` (root-Ausschluss Cloud und Gerät-zu-Gerät), nicht debuggable.

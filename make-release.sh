@@ -67,6 +67,7 @@ TOBJ="$(git rev-parse -q --verify "refs/tags/$TAG" || true)"; TC="$( [ -n "$TOBJ
 tag_unveraendert() { [ "$(git rev-parse -q --verify "refs/tags/$TAG" || true)" = "$TOBJ" ] || { echo "FEHLER: Tag $TAG wurde während des Laufs versetzt"; exit 1; }; }
 for f in make-release.sh release-quellen.sh; do cmp -s "$f" <(git show "$TC:$f") || { echo "FEHLER: $f im Arbeitsbaum ≠ $TAG"; exit 1; }; done
 source <(git show "$TC:release-quellen.sh")
+kein_infozip make-release.sh release-quellen.sh || exit 1   # beide sind an dieser Stelle = Tag
 cmp -s VERSION <(git show "$TC:VERSION") || { echo "FEHLER: VERSION im Arbeitsbaum ≠ $TAG"; exit 1; }
 
 # ── Release-Sperre: APK ──
@@ -81,6 +82,8 @@ eval "$(bash -c 'source ~/Apps/android-build/env.sh >/dev/null 2>&1; printf "AND
 BT="$ANDROID_HOME/build-tools/34.0.0"
 apksigner() { PATH="$JAVA_HOME/bin:$PATH" "$BT/apksigner" "$@"; }
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
+# Der eigene ZIP-Leser AUS DEM TAG (v1.7, Querfund #10): liest die APK mit Rohnamen wie Android, nie Info-ZIP
+ZIP_LESER="$STAGE/zip-leser.mjs"; git show "$TC:zip-leser.mjs" > "$ZIP_LESER" 2>/dev/null && [ -s "$ZIP_LESER" ] || { echo "FEHLER: zip-leser.mjs in $TAG nicht lesbar"; exit 1; }
 SAPK="$STAGE/$FILE"; cp "$APK" "$SAPK"; SOK="$STAGE/apk.ok"; cp "$APK.ok" "$SOK" 2>/dev/null || : > "$SOK"
 OKSUM="$(head -1 "$SOK" || true)"   # 1. Zeile = APK, danach die Quellen-Summen
 [[ "$OKSUM" =~ ^[0-9a-f]{64}$ ]] && [ "$(sha256sum "$SAPK" | cut -d' ' -f1)" = "$OKSUM" ] \
@@ -97,8 +100,8 @@ grep -qF "package: name='${APP_ID}' versionCode='${CODE}' versionName='${NAME}'"
 quellen_an_tag "$SOK" 2 apk "$TC" || exit 1
 # (b) Inhalt der APK selbst: alles unter assets/ — Engine, Beispiel-ZIP, vendor/ (web/vendor.sha256), index.html samt CSP-Wert,
 #     Capacitor-Dateien (mobile/apk-assets.sha256), capacitor.config.json, exakte Dateimenge
-mkdir "$STAGE/apkx"; unzip -q "$SAPK" 'assets/*' -d "$STAGE/apkx"
-apk_inhalt "$STAGE/apkx" "$TC" || exit 1
+mkdir "$STAGE/apkx"; zip_lesen --zip-assets "$SAPK" "$STAGE/apkx" > "$STAGE/apkx.namen" || { echo "FEHLER: APK-Aufbau nicht eindeutig lesbar (zip-leser.mjs aus $TAG)"; exit 1; }
+apk_inhalt "$STAGE/apkx" "$TC" "$STAGE/apkx.namen" || exit 1
 echo "APK an $TAG gebunden."
 
 # ── Release-Sperre: Desktop ──

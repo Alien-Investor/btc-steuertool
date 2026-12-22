@@ -43,6 +43,8 @@ case "$(pwd -P)/" in "$(realpath -m "$HOME/.cache/btc-steuertool-abbild")"/*) ;;
 # Prüfsummen aller Quellen VOR dem Build (Liste: release-quellen.sh): die .ok trägt genau den Stand, aus dem gebaut wurde; ändert sich
 # eine Quelle während des Builds, gibt es keine .ok
 source ../release-quellen.sh
+ZIP_LESER="$(realpath ../zip-leser.mjs)"   # APK und Beispiel-ZIP liest nur der eigene Leser (v1.7, Querfund #10)
+kein_infozip build-apk.sh apk-bytecode.sh ../release-quellen.sh ../make-release.sh || exit 1
 SUMS0="$(cd .. && quellen_summen apk)" || { echo "FEHLER: Quellenliste unvollständig (release-quellen.sh)"; exit 1; }
 CERT_HEX="26c5e094a8b7650ca665014d0c3a8ba682b17c05f53c6cdef055d07ce984bf0b"   # Release-Zertifikat (wie make-release.sh)
 source ~/Apps/android-build/env.sh
@@ -87,6 +89,9 @@ APK="android/app/build/outputs/apk/release/app-release.apk"
 APKSUM0="$(sha256sum "$APK" | cut -d' ' -f1)"   # Hash VOR der Endkontrolle: die .ok gilt nur für genau diese Bytes
 
 # ── Endkontrolle an der FERTIGEN APK (Manifest-Merging darf nichts einschleusen) ──
+# ZIP-Aufbau zuerst (v1.7): was der eigene Leser ablehnt (Unicode-Zusatzfeld, doppelte Namen, Lücken …), könnte dem Gerät etwas anderes zeigen als den Prüfungen
+ZL="$(zip_lesen --zip-liste "$APK")" && [ -n "$ZL" ] || { echo "FEHLER: APK-Aufbau nicht eindeutig lesbar (zip-leser.mjs, Meldung oben)"; exit 1; }
+RESXML="$(grep -E '^res/.*\.xml$' <<<"$ZL" || true)"
 BT="$ANDROID_HOME/build-tools/34.0.0"
 PERMS="$("$BT/aapt" dump permissions "$APK")"; MAN="$("$BT/aapt" dump xmltree "$APK" AndroidManifest.xml)"
 # Erlaubt ist nur die AndroidX-Signatur-Permission der App selbst (DYNAMIC_RECEIVER_NOT_EXPORTED, kein Recht nach außen)
@@ -95,11 +100,11 @@ BAD="$(grep -E "^uses-permission" <<<"$PERMS" | grep -vE "name='org\.alieninvest
 grep -qE 'android:debuggable\(0x[0-9a-f]+\)=\(type 0x12\)0xffffffff' <<<"$MAN" && { echo "FEHLER: APK ist debuggable!"; exit 1; }
 grep -qE 'android:allowBackup\(0x[0-9a-f]+\)=\(type 0x12\)0x0$' <<<"$MAN" || { echo "FEHLER: allowBackup nicht false!"; exit 1; }
 grep -qE 'android:dataExtractionRules\(0x[0-9a-f]+\)=@0x[0-9a-f]+' <<<"$MAN" || { echo "FEHLER: dataExtractionRules fehlen!"; exit 1; }
-RULES_OK=0; for x in $(unzip -Z1 "$APK" 'res/*.xml'); do D="$("$BT/aapt" dump xmltree "$APK" "$x" 2>/dev/null || true)"
+RULES_OK=0; for x in $RESXML; do D="$("$BT/aapt" dump xmltree "$APK" "$x" 2>/dev/null || true)"
   if grep -q "E: data-extraction-rules" <<<"$D" && grep -q "E: cloud-backup" <<<"$D" && grep -q "E: device-transfer" <<<"$D" && [ "$(grep -c 'domain.*="root"' <<<"$D")" -ge 2 ]; then RULES_OK=1; break; fi; done
 [ "$RULES_OK" = 1 ] || { echo "FEHLER: data-extraction-rules unvollständig!"; exit 1; }
 # config.xml (Ressourcenname im Release verkürzt): DisableDeploy=true, sonst kann Seiten-JS den App-Ursprung dauerhaft umlenken (Audit run-1)
-DEPLOY_OK=0; for x in $(unzip -Z1 "$APK" 'res/*.xml'); do D="$("$BT/aapt" dump xmltree "$APK" "$x" 2>/dev/null || true)"
+DEPLOY_OK=0; for x in $RESXML; do D="$("$BT/aapt" dump xmltree "$APK" "$x" 2>/dev/null || true)"
   if grep -q "E: :widget" <<<"$D" && grep -A2 'E: :preference' <<<"$D" | grep -A1 'name="DisableDeploy"' | grep -q 'value=(type 0x12)0xffffffff'; then DEPLOY_OK=1; break; fi; done
 [ "$DEPLOY_OK" = 1 ] || { echo "FEHLER: DisableDeploy fehlt in der APK-config.xml!"; exit 1; }
 # Bytecode, Komponenten, Plugin-Liste und Capacitor-Konfiguration der FERTIGEN APK (v1.6, Querfunde Alien Pass v1.23 d-1…d-6, r2d-1/-2): Regeln +
@@ -126,8 +131,9 @@ cp "$APK" "$OUT"
 [ "$(cd .. && quellen_summen apk)" = "$SUMS0" ] || { echo "FEHLER: Quellen haben sich während des Builds geändert — neu bauen!"; exit 1; }
 # Inhalt der fertigen APK gegen die Quellen VOR dem Build (Release-Audit R1 b-B1): www-Teil, vendor, index.html samt CSP, Capacitor-Dateien,
 # Konfiguration, Dateimenge — dieselbe Prüfung macht make-release.sh gegen den Tag
-CHK="$(mktemp -d)"; printf '%s\n' "$SUMS0" > "$CHK/quellen.sum"; unzip -q "$OUT" 'assets/*' -d "$CHK/x"
-(cd .. && apk_inhalt "$CHK/x" "@$CHK/quellen.sum") || { rm -rf "$CHK"; echo "FEHLER: Inhalt der APK ≠ Quellen vor dem Build — neu bauen!"; exit 1; }
+CHK="$(mktemp -d)"; printf '%s\n' "$SUMS0" > "$CHK/quellen.sum"; mkdir "$CHK/x"
+zip_lesen --zip-assets "$OUT" "$CHK/x" > "$CHK/namen" || { rm -rf "$CHK"; echo "FEHLER: assets/ der APK nicht lesbar (zip-leser.mjs)"; exit 1; }
+(cd .. && apk_inhalt "$CHK/x" "@$CHK/quellen.sum" "$CHK/namen") || { rm -rf "$CHK"; echo "FEHLER: Inhalt der APK ≠ Quellen vor dem Build — neu bauen!"; exit 1; }
 rm -rf "$CHK"
 lock_gleich . || { echo "FEHLER: node_modules hat sich während des Builds geändert"; exit 1; }
 ( cd build/release && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256" )

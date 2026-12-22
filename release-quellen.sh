@@ -7,7 +7,7 @@
 
 # Feste Quellen je Art (Build-Skripte, Hülle, Versionsdatei, Listen); dazu kommen immer alle Dateien unter src/ und examples/ (ohne reports/).
 feste_quellen() {  # $1 = apk | desktop
-  local gemeinsam="VERSION release-quellen.sh web/index.html web/worker.js web/build.sh web/vendor-setup.sh web/vendor.sha256"
+  local gemeinsam="VERSION release-quellen.sh zip-leser.mjs web/index.html web/worker.js web/build.sh web/vendor-setup.sh web/vendor.sha256"
   case "$1" in
     apk) printf '%s\n' $gemeinsam mobile/build-apk.sh mobile/apk-bytecode.sh mobile/apk-bytecode.pin mobile/build-www.sh mobile/patch-hardening.mjs mobile/patch-signing.mjs \
            mobile/capacitor.config.json mobile/apk-assets.sha256 mobile/icons.py mobile/package.json mobile/package-lock.json \
@@ -74,7 +74,17 @@ _engine() { case "$1" in
   @*) awk '{print $2}' "${1#@}" | grep -E '^(src|examples)/' | LC_ALL=C sort ;;
   *) engine_tag "$1" ;; esac; }
 _hash() { sha256sum < "$1" | cut -d' ' -f1; }
-_unzip_muster() { sed 's/[][*?\\]/\\&/g' <<<"$1"; }   # unzip deutet Namen als Muster (Release-Audit R1 b-H5)
+
+# ── Eigener ZIP-Leser statt Info-ZIP (v1.7, Querfund #10 aus Ausgaben-Tracker run-3; Gründe und Ablehnregeln im Kopf von zip-leser.mjs) ──
+# zip_lesen <--zip-…> <zip> [ziel]: ZIP_LESER setzt der Aufrufer (Builds: zip-leser.mjs des Abbilds, make-release.sh: die Fassung aus dem Tag).
+# Leere Umgebung, damit NODE_OPTIONS o. ä. den Leser nicht verändert.
+zip_lesen() { local n; [ -f "${ZIP_LESER:-}" ] || { echo "FEHLER: ZIP_LESER nicht gesetzt oder fehlt (zip-leser.mjs)" >&2; return 1; }
+  n="$(command -v node)" || { echo "FEHLER: node fehlt (für zip-leser.mjs)" >&2; return 1; }
+  env -i "$n" "$ZIP_LESER" "$@"; }
+# kein_infozip <skript…>: Wächter gegen ein späteres Zurückfallen — in diesen Skripten steht außerhalb von Kommentaren kein Info-ZIP-Aufruf
+# (das hash-gepinnte Electron-Archiv in desktop/ ist ausgenommen). here-string statt Pipe: ein früher grep-Ausstieg verlöre unter pipefail den Treffer.
+kein_infozip() { local s t; for s in "$@"; do t="$(grep -v '^[[:space:]]*#' -- "$s")" && [ -n "$t" ] || { echo "FEHLER: $s nicht lesbar"; return 1; }
+  ! grep -qwE 'un''zip|zip''info' <<<"$t" || { echo "FEHLER: Info-ZIP-Aufruf in $s — APK und Beispiel-ZIP liest nur zip-leser.mjs"; return 1; }; done; }
 
 # lock_gleich <verzeichnis>: node_modules entspricht genau package-lock.json (Release-Audit R2-1 #2) — npm schreibt beim Installieren
 # node_modules/.package-lock.json; ein während npm ci getauschter Lock oder ein nachträglich verändertes Paket fiele sonst nicht auf
@@ -108,18 +118,19 @@ web_soll() {
 # engine_inhalt <www> <rev>: die 1:1 kopierten Teile entsprechen Byte für Byte der Soll-Fassung — worker.js, src/, examples/ (Dateimenge exakt)
 # und die Beispiel-ZIP: genau alle Beispieldateien außer README.md (Release-Audit R1 a-A6), jeder Eintrag einzeln (die ZIP trägt Bauzeit-Stempel).
 engine_inhalt() {
-  local w="$1" rev="$2" f e p n=0 soll_zip
+  local w="$1" rev="$2" f e p n=0 soll_zip zs
   [ "$(_hash "$w/worker.js")" = "$(_summe "$rev" web/worker.js)" ] || { echo "FEHLER: worker.js ausgeliefert ≠ $rev"; return 1; }
   [ "$(cd "$w" && find src examples -type f ! -path examples/beispieldaten.zip | LC_ALL=C sort)" = "$(_engine "$rev")" ] \
     || { echo "FEHLER: src/ bzw. examples/ ausgeliefert hat andere Dateien als $rev"; return 1; }
   while read -r f; do [ "$(_hash "$w/$f")" = "$(_summe "$rev" "$f")" ] || { echo "FEHLER: $f ausgeliefert ≠ $rev"; return 1; }; n=$((n+1)); done < <(_engine "$rev")
   soll_zip="$(_engine "$rev" | grep '^examples/' | grep -vx 'examples/README.md' | awk -F/ '{print $NF}' | LC_ALL=C sort)"
   [ -z "$(uniq -d <<<"$soll_zip")" ] || { echo "FEHLER: Beispieldateien mit gleichem Namen — Beispiel-ZIP nicht eindeutig"; return 1; }
-  [ -n "$soll_zip" ] && [ "$(unzip -Z1 "$w/examples/beispieldaten.zip" 2>/dev/null | LC_ALL=C sort)" = "$soll_zip" ] \
+  zs="$(zip_lesen --zip-summen "$w/examples/beispieldaten.zip")" || { echo "FEHLER: Beispiel-ZIP nicht eindeutig lesbar (zip-leser.mjs)"; return 1; }
+  [ -n "$soll_zip" ] && [ "$(awk '{print $2}' <<<"$zs")" = "$soll_zip" ] \
     || { echo "FEHLER: Beispiel-ZIP hat nicht genau die Beispieldateien von $rev"; return 1; }
   while read -r e; do
     p="$(_engine "$rev" | awk -v b="$e" -F/ '$1=="examples" && $NF==b')"
-    [ "$(unzip -p "$w/examples/beispieldaten.zip" "$(_unzip_muster "$e")" | sha256sum | cut -d' ' -f1)" = "$(_summe "$rev" "$p")" ] \
+    [ "$(awk -v e="$e" '$2==e{print $1}' <<<"$zs")" = "$(_summe "$rev" "$p")" ] \
       || { echo "FEHLER: $e in der Beispiel-ZIP ≠ $rev"; return 1; }
   done <<<"$soll_zip"
   echo "Engine-Inhalt = $rev ($n Dateien + Beispiel-ZIP)."
@@ -159,19 +170,22 @@ index_inhalt() {
   echo "index.html = $rev ($art)."
 }
 
-# apk_inhalt <entpackt> <rev>: alles unter assets/ der APK — www-Teil wie oben, Capacitor-Dateien gegen mobile/apk-assets.sha256,
+# apk_inhalt <entpackt> <rev> <rohnamen>: alles unter assets/ der APK — www-Teil wie oben, Capacitor-Dateien gegen mobile/apk-assets.sha256,
 # capacitor.config.json inhaltlich = mobile/capacitor.config.json (Release-Audit R1 b-B1), Dateimenge exakt. assets/dexopt/ (ART-Profile
-# aus dem Build, kein ausführbarer Code) nur nach Namen.
+# aus dem Build, kein ausführbarer Code) nur nach Namen. Entpackt hat zip_lesen --zip-assets, <rohnamen> ist dessen Ausgabe (Namen wie Android sie
+# liest): die Dateimenge gilt für beide (v1.7, wie Sachwert-Tresor v3.13).
 apk_inhalt() {
-  local d="$1" rev="$2" pins want f
+  local d="$1" rev="$2" namen="${3:-}" pins want f soll
+  [ -n "$namen" ] && [ -f "$namen" ] || { echo "FEHLER: apk_inhalt ohne Rohnamenliste (zip_lesen --zip-assets)"; return 1; }
   engine_inhalt "$d/assets/public" "$rev" && vendor_inhalt "$d/assets/public/vendor" "$rev" && index_inhalt "$d/assets/public/index.html" "$rev" apk || return 1
   pins="$(_lies "$rev" mobile/apk-assets.sha256)" && [ -n "$pins" ] || { echo "FEHLER: mobile/apk-assets.sha256 in $rev nicht lesbar"; return 1; }
   while read -r want f; do [ "$(_hash "$d/$f")" = "$want" ] || { echo "FEHLER: $f in der APK ≠ mobile/apk-assets.sha256 ($rev)"; return 1; }; done <<<"$pins"
   [ -n "$(jq -S . "$d/assets/capacitor.config.json" 2>/dev/null)" ] \
     && [ "$(jq -S . "$d/assets/capacitor.config.json" 2>/dev/null)" = "$(_lies "$rev" mobile/capacitor.config.json | jq -S . 2>/dev/null)" ] \
     || { echo "FEHLER: capacitor.config.json der APK ≠ $rev"; return 1; }
-  [ "$(cd "$d" && find assets -type f -o -type l | LC_ALL=C sort)" = "$( { web_soll "$rev" | sed 's#^#assets/public/#'; awk '{print $2}' <<<"$pins"
-        printf '%s\n' assets/capacitor.config.json assets/dexopt/baseline.prof assets/dexopt/baseline.profm; } | LC_ALL=C sort)" ] \
-    || { echo "FEHLER: assets/ der APK hat andere Dateien als $rev vorsieht"; return 1; }
+  soll="$( { web_soll "$rev" | sed 's#^#assets/public/#'; awk '{print $2}' <<<"$pins"
+        printf '%s\n' assets/capacitor.config.json assets/dexopt/baseline.prof assets/dexopt/baseline.profm; } | LC_ALL=C sort)"
+  [ "$(cd "$d" && find assets -type f -o -type l | LC_ALL=C sort)" = "$soll" ] && [ "$(LC_ALL=C sort -- "$namen")" = "$soll" ] \
+    || { echo "FEHLER: assets/ der APK hat andere Dateien als $rev vorsieht (entpackt oder Rohnamen)"; return 1; }
   echo "APK-Inhalt (assets/) = $rev."
 }

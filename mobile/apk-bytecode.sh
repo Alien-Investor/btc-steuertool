@@ -16,10 +16,11 @@
 
 BC_PKG="Lorg/alieninvestor/steuertool/"
 
-# bc_dumps <apk> <ordner> <build-tools>: Rohdaten für bc_pruefen (dexdump-Fehler brechen ab, nichts wird still übergangen)
+# bc_dumps <apk> <ordner> <build-tools>: Rohdaten für bc_pruefen (dexdump-Fehler brechen ab, nichts wird still übergangen). Die APK liest nur zip_lesen
+# (release-quellen.sh, ZIP_LESER gesetzt; v1.7, Querfund #10): mit unzip kam bei einer präparierten APK das Original-classes.dex in die Prüfung.
 bc_dumps() {
   local apk="$1" dir="$2" bt="$3" d
-  mkdir -p "$dir/dex"; unzip -q -o "$apk" 'classes*.dex' -d "$dir/dex" || { echo "FEHLER: dex-Dateien nicht lesbar"; return 1; }
+  mkdir -p "$dir/dex"; zip_lesen --zip-dex "$apk" "$dir/dex" > /dev/null || { echo "FEHLER: dex-Dateien nicht lesbar"; return 1; }
   : > "$dir/all.txt"; : > "$dir/ann.txt"
   for d in "$dir"/dex/classes*.dex; do
     "$bt/dexdump" -d "$d" >> "$dir/all.txt" 2>/dev/null || { echo "FEHLER: dexdump -d $(basename "$d") gescheitert"; return 1; }
@@ -28,8 +29,8 @@ bc_dumps() {
       || { echo "FEHLER: dexdump -a $(basename "$d") gescheitert"; return 1; }
   done
   "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > "$dir/man.txt" || { echo "FEHLER: Manifest der APK nicht lesbar"; return 1; }
-  unzip -p "$apk" assets/capacitor.config.json > "$dir/cfg.json" 2>/dev/null || : > "$dir/cfg.json"
-  unzip -p "$apk" assets/capacitor.plugins.json > "$dir/plugins.json" 2>/dev/null || : > "$dir/plugins.json"
+  zip_lesen --zip-cat "$apk" assets/capacitor.config.json > "$dir/cfg.json" 2>/dev/null || : > "$dir/cfg.json"
+  zip_lesen --zip-cat "$apk" assets/capacitor.plugins.json > "$dir/plugins.json" 2>/dev/null || : > "$dir/plugins.json"
 }
 
 # Schnitt-Helfer (wie Alien Pass v1.23): Klassenblock, Methode nach Name UND Signatur, Befehlsfolge, catch-Tabelle, Methodenliste
@@ -147,6 +148,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   set -euo pipefail
   [ "$#" = 1 ] && [ -f "$1" ] || { echo "Aufruf: bash mobile/apk-bytecode.sh <apk>"; exit 1; }
   APKARG="$(realpath "$1")"; cd "$(dirname "$0")"
+  source ../release-quellen.sh; ZIP_LESER="$(realpath ../zip-leser.mjs)"
   ANDROID_HOME="$(bash -c 'source ~/Apps/android-build/env.sh >/dev/null 2>&1; printf %s "$ANDROID_HOME"')"
   [ -n "$ANDROID_HOME" ] || { echo "FEHLER: ANDROID_HOME aus ~/Apps/android-build/env.sh nicht lesbar"; exit 1; }
   W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT

@@ -64,6 +64,7 @@ echo "Electron $EL_VER: Hash OK."
 # Prüfsummen der Quellen, aus denen das Bundle entsteht, VOR dem Bau (Liste: release-quellen.sh): make-release.sh vergleicht sie mit dem Tag —
 # ein veraltetes oder aus einem anderen Stand gebautes Bundle geht so nicht neben der richtigen APK raus. Ändert sich etwas während des Baus: Abbruch.
 source ../release-quellen.sh
+ZIP_LESER="$(realpath ../zip-leser.mjs)"   # Beispiel-ZIP in engine_inhalt (v1.7); Info-ZIP unten nur für das hash-gepinnte Electron-Archiv
 DESK_SUMS0="$(cd .. && quellen_summen desktop)" || { echo "FEHLER: Quellenliste unvollständig (release-quellen.sh)" >&2; exit 1; }
 # Build-Werkzeuge (asar, fuses) frisch aus dem Lock — NACH der Summenbildung, dann gegen genau diese Lock geprüft (R1 a-A5, R2-1 #2)
 # Nichts im Hüllen-Ordner, das npm ci am Lock vorbei lenkt (v1.6, Querfund Alien Pass v1.23 c-6: script-shell, Registry, Entpack-Pfad)

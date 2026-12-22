@@ -26,6 +26,8 @@ btc-steuertool-public/
 ├── web/                       # GUI (index.html, worker.js), build.sh → web/dist
 ├── desktop/                   # Flatpak-Hülle (Electron)
 ├── mobile/                    # Android-Hülle (Capacitor)
+├── release-quellen.sh, make-release.sh  # Release-Sperre: Quellenliste, Prüffunktionen, Upload
+├── zip-leser.mjs              # ZIP-Leser der Endkontrolle (Rohnamen wie Android), nie unzip
 ├── fx_cache.json              # Optional: manuelle Wechselkurse (Override)
 └── reports/                   # Generierte Berichte (wird automatisch angelegt)
 ```
