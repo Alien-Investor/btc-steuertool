@@ -8,6 +8,7 @@ Ausgelagert aus `CLAUDE.md` (17.10.2026), Wortlaut unverändert.
 btc-steuertool-public/
 ├── CLAUDE.md, README.md, ANLEITUNG.md, VERSION   # VERSION: App-Version für Flatpak + APK
 ├── docs/DATENFORMATE.md       # Formate aller Quellen + Report-Beispiel
+├── docs/FIFO.md, docs/RELEASE.md  # Engine-Schritte + Zuordnung; Release-Sperre + Endkontrolle
 ├── bitbox/, wallets/, Broker/ # Original-CSVs (unveränderlich, in .gitignore)
 ├── examples/                  # Fiktive Testdaten (Golden-Test, Beispieldaten der GUI)
 ├── src/

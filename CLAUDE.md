@@ -156,44 +156,22 @@ Brücke nur `SaveFile` (Android-Speichern-Dialog), Weiche `DROID` in `web/index.
 
 **Stand:** v1.6 (Kurstabellen bis 06.11.2026, Bug-Dialog, Härtungen aus Alien Pass v1.23; Electron 44.7.2) veröffentlicht 07.11.2026: Tag `v1.6` = `e22e3da`,
 GitHub, Download-Seite, Zap Store `@1.6` (Relay geprüft), Web, Website (DE/EN); 1.5 vom Server gelöscht. Gerätetest APK und Flatpak je 20/20 Reports byte-gleich zur CLI (großer Datensatz `gross/`).
-Trockenproben der Release-Sperre jetzt `bash ~/security-audit-skill/btc-steuertool-public/run-3/sperre/alle.sh` (datumsunabhängig, Version im Pfad).
+Trockenproben der Release-Sperre jetzt `bash ~/security-audit-skill/btc-steuertool-public/run-4/sperre/alle.sh` (datumsunabhängig, Version im Pfad).
 Tutorial-Video v1.6 `QhgFL80ktZI` (07.11.2026) ist auf `steuertool-guide.html` eingebettet, die Seite ist jetzt die schlanke Video-Seite (das „?“-Handbuch
 bleibt die einzige ausführliche Textquelle). Handbuch-Durchgang DE/EN mit Faktencheck am 16.12.2026 erledigt; offen sind nur noch zwei Website-Punkte
 (`youtube-videos-automatik/btc-steuertool-guide/_befunde_handbuch.md`). Im Januar v1.7 mit den Kurstabellen bis 31.12. Schlanker Steuernachweis, gemeinsame Freigrenze in `nokyc_intern`
 und Pocket-Kurs nach deutschem Kalendertag sind seit 27.11.2026 fertig (CHANGELOG „v1.7 — in Arbeit“, Datum beim Release setzen).
 **Vorgemerkte Querfunde aus Schwester-Audits stehen NUR in der lokalen `QUERFUNDE.md` (gitignoriert).** Diese CLAUDE.md ist öffentlich (GitHub) — offene Schwächen des Release-Wegs gehören nie hierher.
-Diese Datei (22 KB) beim nächsten Mal unter den Richtwert bringen (Umbau mit Nutzer abgestimmt, Wortlaut beim Auslagern unverändert). Nächster Desktop-Neubau gemeinsam mit Alien Pass, Alien Notes und Sachwert-Tresor auf Electron 46 im Februar 2027, spätestens 2027-02-28
+Nächster Desktop-Neubau gemeinsam mit Alien Pass, Alien Notes und Sachwert-Tresor auf Electron 46 im Februar 2027, spätestens 2027-02-28
 (Electron 44 EOL 2027-03-02, vorläufig; Entscheidung Nutzer 09.11.2026, im Security-Monitor vorgemerkt).
 
 Skill `app-release` (Abschnitt „Besonderheiten BTC Steuertool“). Kurz: Tests + Gerätetest mit großem Datensatz → `CHANGELOG.md` →
 Commit/Push → `desktop/build-desktop.sh`, `mobile/build-apk.sh` → Nutzer signiert `SHA256SUMS` → Tag pushen → `./make-release.sh`
 (GitHub-Release + `api.alien-investor.org/downloads/steuertool/`, Download-Seite mit genau einem APK-Link) → Nutzer: `publish-zapstore.sh`
 → Website (`btc-steuertool.html` DE/EN, `apps.html`) mit Faktencheck. Store-Screenshots: `mobile/shot-store.py`.
-**Release-Sperre (seit v1.5, Vorlage Alien Pass v1.22 / Alien Notes v1.14):** Beide Builds löschen zuerst ihre Prüfdatei und schreiben sie nur
-nach bestandener Endkontrolle (`mobile/build/release/*.apk.ok`, `desktop/build/release/bundle.ok`: Hash, Quellen-Summen; Bundle auch Electron-Pin).
-`make-release.sh` prüft Kopien: Hash, Release-Zertifikat, App-ID/Version, VERSION = Tag, Quellen = Tag (Liste in `release-quellen.sh`, genau die
-Dateien laut Tag), APK-Inhalt (Engine, Beispiel-ZIP je Eintrag, `index.html`) = Tag, GitHub-Tag = lokal, Release-Notiz aus dem Tag ohne Platzhalter.
-Darum **erst committen, dann aus genau diesem Stand bauen, der Tag kommt auf diesen Commit**; jede Änderung an einer Quelle danach = neu bauen
-(ein Commit nur an `CHANGELOG.md`/Doku nicht, sofern am selben Tag — `index.html` trägt das Datum des letzten Commits). `./make-release.sh --pruefen` fährt die
-Sperre ohne Upload. Neue Quelle, die in APK/Bundle eingeht (Skript, Hülle): in `release-quellen.sh` eintragen. Nicht versionierte Eingänge
-sind über Listen gebunden: `web/vendor.sha256` (schreibt `vendor-setup.sh`, prüft `web/build.sh`; Änderung nur bewusst committen),
-`mobile/apk-assets.sha256` (Capacitor-Dateien der APK, Soll aus dem npm-Tarball 6.2.2). **Beide Builds laufen in einem privaten `git worktree`
-von HEAD** (`~/.cache/btc-steuertool-abbild/`, nur bei sauberem Arbeitsbaum; Ergebnis wird zurückkopiert) — parallele Sitzungen, die Dateien ändern
-und zurückstellen („git stash … pop“), wirken so nicht mehr hinein (Audit R2). Dort frisch: `npm ci` + Abgleich mit der Lock, `android/` neu,
-`capacitor.config.ts/.js`, `.npmrc`, `.prebuild-installrc`, `npm-shrinkwrap.json` (mobile/, desktop/) brechen ab. Vor dem Abbild stoppen nicht versionierte
-Eingänge und Reste abgebrochener Läufe (`abbild_vorpruefung`, gibt fertige Befehle aus, löscht nie selbst); `STEUERTOOL_IM_ABBILD=1` gilt nur im Abbild,
-die APK ohne Git bricht ab, ein Desktop-Selbstbau ohne Git bekommt keine `bundle.ok`. Das Bundle prüft die Builder-Ausgabe gegen die Quellen.
-**APK-Endkontrolle `mobile/apk-bytecode.sh` (v1.6):** Regeln (FLAG_SECURE auf `getWindow()` ohne Sprung, beide Plugins vor `super.onCreate`, Fenster-Positivliste,
-keine Reflection, Annotationen, eine Activity, keine npm-Plugins, Capacitor-Konfiguration als exakte Schlüsselmenge) und App-Code **wörtlich** gegen
-`mobile/apk-bytecode.pin`. Eine gewollte Änderung (Vorlage in `patch-hardening.mjs`, MAIL/CSP in `desktop/main.js`, D8/AGP/Capacitor) bricht den Build ab:
-`diff mobile/apk-bytecode.pin mobile/build/apk-bytecode.ist` ansehen, bewusst übernehmen, im Commit begründen. Fertige APK prüfen: `bash mobile/apk-bytecode.sh <apk>`.
-Signatur: `gpgv` mit dem Schlüssel aus dem Tag in eigenem Wegwerf-Home (GOODSIG + VALIDSIG-Hauptschlüssel, kein Widerruf, abgelaufen mit eigener Meldung).
-Der Release-Schlüssel läuft am 21.09.2028 ab: nach einer Verlängerung `alien-investor-release-key.asc` in allen vier Repos neu exportieren und mit dem
-nächsten Tag ausliefern. Release-Notiz: keine eckigen Klammern (auch Kästchen/Links), kein `<Wort>`, kein Codeblock, Abschnitt endet an `## vX.Y`.
-`make-release.sh` lädt die Prüffunktionen aus dem Tag. **Kein `-rN`-Release:** ein Electron-Wechsel geht nur mit einem regulären Release raus, für
-einen reinen Desktop-Neubau gibt es keinen geprüften Weg (Querfund Alien Pass v1.23 c-2).
-Restgrenzen (bewusst): `assets/dexopt/` nur nach Namen (ART-Profile), Flatpak-BaseApp und Gradle-Distribution/-Abhängigkeiten nicht gepinnt
-(`~/.gradle`), `fonts.css` nur über `vendor.sha256`, `env.sh`/`ANDROID_HOME` ist Vertrauensanker. Trockenproben (Wegwerf-Klon, Netz gestubbt): siehe „Stand“ oben (`run-3/sperre`; bei neuer Version Pfad und Versionsnummer in einer Kopie umstellen).
+**Release-Sperre, Abbild, APK-Endkontrolle, Signatur, Restgrenzen: `docs/RELEASE.md`** — vor jedem Build, vor `make-release.sh` und vor jeder
+Änderung an Build-, Prüf- oder Release-Skripten lesen. Kurz: erst committen, dann aus genau diesem Stand bauen, der Tag kommt auf diesen Commit;
+neue Quelle in `release-quellen.sh` eintragen; APK und Beispiel-ZIP liest nur `zip-leser.mjs`, nie `unzip`.
 **Web-Version immer mit ausrollen** (Web, Flatpak und APK zeigen denselben Stand): `web/build.sh`, dann
 `rsync -a --no-o --no-g --chmod=D755,F644 web/dist/ root@api.alien-investor.org:/var/www/alien-investor/html/steuertool/` (vorher `-an --itemize-changes`),
 danach `cmp` der Live-Dateien gegen `web/dist`. Auch nach reinen Engine- oder GUI-Fixes ohne App-Release.
@@ -216,31 +194,11 @@ oder an der Modulaufteilung lesen. Neues Modul oder neues Feld: dort nachziehen.
 
 ## FiFo-Engine (`fifo_engine.py`)
 
-`run_engine(transactions)` in `main.py` ist der einzige Start (CLI und GUI-Bootstrap). Sie hängt einen
-Vergleichslauf `mode="global"` an (alte Rechnung, nur für `wallet_abgleich_intern_JJJJ.txt`).
-
-1. Jeder `BUY` erzeugt ein Lot in seiner Wallet: `cost_per_btc = (eur_amount + fee_eur) / btc_amount`.
-2. Veräußerung (`SELL`, Gebühr, `GIFT_OUT`) verbraucht die ältesten Lots **der eigenen Wallet**.
-3. Steuerfreiheit per Kalenderdatum Europe/Berlin (§§ 187/188 BGB, Jahrestag; 29.02. → 28.02.),
-   nicht `> 365 Tage`. `gain = (net_sell_price_per_btc − cost_per_btc) × Menge`.
-4. `fee_btc > 0`: Veräußerung des Gebührenanteils zum Tagesschlusskurs (`engine.fee_results`, zählt in
-   Freigrenze), aus der sendenden Wallet; beim Kauf (Bisq) aus dem eigenen Lot. Ohne Kurs Warnung.
-5. `GIFT_OUT`: Bestandsabgang, Gewinn 0 (`engine.gift_results`).
+Rechenschritte der Engine und Zuordnung der Überträge (Stufen, Umbuchung, fehlendes Gegenstück): **`docs/FIFO.md`** — vor jeder Arbeit an
+`fifo_engine.py`, `transfer_matching.py` oder `wallet_report.py` lesen. `run_engine(transactions)` in `main.py` ist der einzige Start.
 
 ## Walletbezogenes FiFo (seit 10/2026) — Regeln
 
-- **Zuordnung** (`transfer_matching`): Stufe 0 `transfer_zuordnung.csv`, 1 gleiche TX-ID, 1b Kauf mit
-  Spalte `wallet`, 2 Betrag (mit/ohne Gebühr) im Fenster ±48 h beidseitig (Lieferung bis 30 Tage).
-  Mehrdeutig über verschiedene Wallets → nicht verbinden, Warnung. Verbindungen: TRANSFER, LIEFERUNG
-  (Direktkauf → Eingang, es wandert **das Lot dieses Kaufs**, zeitlich nächster Kauf), VERKAUF
-  (Abgang → Direktverkauf, verhindert Doppelverbrauch).
-- **Umbuchung zweiphasig:** Lots verlassen die Quelle beim Abgang, kommen beim Eingang an, werden nach
-  **Anschaffungsdatum** einsortiert. Unterwegs zählen sie zum 31.12. zur Ziel-Wallet.
-- **Ohne Gegenstück:** Abgang → Wallet „extern“ (Warnung, keine Veräußerung). Eingang → holt FiFo aus
-  „extern“, Rest ohne Anschaffungsdaten (keine erfundenen Lots). Verkauf ohne Wallet und ohne Abgang →
-  nur aus Beständen ohne bekannten Verwahrort (extern, nicht gelieferte Direktkäufe).
-- **Datumslose manual-Zeilen** (12:00 UTC): verbundener Verkauf frühestens beim Abgang, Kauf zur früheren
-  Lieferung — nur innerhalb des Kalendertags.
 - **Datenschutz:** offizielle Dokumente nennen Wallets in Selbstverwahrung nur nach Art, „BitBox-Wallet (n)“, „Sparrow-Wallet (n)“
   (`models.WALLET_KINDS`/`own_wallet`, nur KYC gezählt; neue Wallet-Software dort eintragen, nie `startswith("bitbox:")` prüfen),
   Echtnamen nur in `wallet_abgleich_intern`. Fehlermeldungen nennen nur Wallets derselben Klasse.
