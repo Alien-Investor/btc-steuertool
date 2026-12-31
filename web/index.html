@@ -857,7 +857,8 @@
           'Eine reine noKYC-Wallet oder -Datei (z.B. für Bisq-, Robosats- oder Bargeld-Käufe) im Dropdown auf ' +
           '„… (noKYC)" umstellen — sonst erscheint sie im Finanzamt-Report.',
         askHint: '✗ <strong>Der Name der Datei, des Ordners oder des ZIP sagt noKYC, die Datei zählt aber als KYC</strong> und stünde im Steuerreport. Die Berechnung ist gesperrt, bis du entscheidest: ' +
-          'Sind es KYC-Vorgänge, wähle den Typ im Auswahlfeld. Sonst stelle die Datei auf „Ignorieren“. noKYC-Käufe gehören in <code>manual_buys.csv</code>, noKYC-Verkäufe in <code>manual_sales.csv</code> mit <code>ja</code> in der Spalte <code>no_kyc</code>.',
+          'Sind es KYC-Vorgänge, wähle den Typ im Auswahlfeld. Sonst stelle die Datei auf „Ignorieren“. noKYC-Käufe gehören in <code>manual_buys.csv</code>, noKYC-Verkäufe in <code>manual_sales.csv</code> mit <code>ja</code> in der Spalte <code>no_kyc</code>. ' +
+          'Bei einer Verkaufstabelle: <code>no_kyc</code> in jeder Zeile mit <code>ja</code> oder <code>nein</code> ausfüllen, die alte Datei entfernen und neu laden.',
         unknownHint: '✗ <strong>Nicht erkannte Datei(en) in der Liste.</strong> Damit kein unvollständiger Report entsteht, ' +
           'ist die Berechnung gesperrt: Bitte den richtigen Typ im Dropdown wählen — oder bewusst auf ' +
           '„Ignorieren" stellen. Broker fehlt? CSV-Kopfzeile (ohne echte Daten) an ' +
@@ -917,7 +918,7 @@
           'wallet_abgleich_intern_': '⚠ Wallet-Abgleich intern',
         },
         errInputsChanged: 'Dateien oder Einstufung wurden während der Berechnung geändert — bitte erneut berechnen.',
-        logNowNokyc: n => `„${n}“ lag schon in der Liste, das ZIP sagt aber noKYC. Bitte die Einstufung in der Tabelle prüfen.`,
+        logNowNokyc: n => `„${n}“ lag schon in der Liste, das ZIP sagt aber noKYC. Die Einstufung wurde geändert, bitte in der Tabelle prüfen.`,
         logNameClash: (n, u) => `Zwei verschiedene Dateien heißen „${n}" — beide behalten, die zweite läuft als „${u}". Bitte prüfen, ob das gewollt ist.`,
         logZipNested: n => `„${n}" ist ein verschachteltes ZIP und wurde NICHT entpackt — bitte separat entpacken und die Dateien einzeln laden. noKYC-Dateien danach in der Tabelle als noKYC einstufen.`,
         logZipShort: (n, got, want) => `„${n}": nur ${got} von ${want} Einträgen entpackt — der Rest nutzt ein nicht unterstütztes Kompressionsverfahren. Bitte manuell entpacken.`,
@@ -1007,7 +1008,8 @@
           'Switch a dedicated noKYC wallet or file (e.g. for Bisq, Robosats or cash buys) to ' +
           '"… (noKYC)" in the dropdown — otherwise it ends up in the tax-office report.',
         askHint: '✗ <strong>The name of the file, folder or ZIP says noKYC, but the file counts as KYC</strong> and would appear in the Steuerreport. The calculation is locked until you decide: ' +
-          'if these are KYC transactions, choose the type in the dropdown. Otherwise set the file to "Ignore". noKYC buys belong in <code>manual_buys.csv</code>, noKYC sales in <code>manual_sales.csv</code> with <code>ja</code> in the <code>no_kyc</code> column.',
+          'if these are KYC transactions, choose the type in the dropdown. Otherwise set the file to "Ignore". noKYC buys belong in <code>manual_buys.csv</code>, noKYC sales in <code>manual_sales.csv</code> with <code>ja</code> in the <code>no_kyc</code> column. ' +
+          'For a sales table: fill in <code>no_kyc</code> with <code>ja</code> or <code>nein</code> in every row, remove the old file and load it again.',
         unknownHint: '✗ <strong>Unrecognized file(s) in the list.</strong> To prevent an incomplete report, ' +
           'calculation is locked: please pick the correct type in the dropdown — or deliberately set it to ' +
           '"Ignore". Broker missing? Send the CSV header line (without real data) to ' +
@@ -1069,7 +1071,7 @@
           'wallet_abgleich_intern_': '⚠ Wallet check internal',
         },
         errInputsChanged: 'Files or classification changed during the calculation — please calculate again.',
-        logNowNokyc: n => `"${n}" was already in the list, but the ZIP says noKYC. Please check its classification in the table.`,
+        logNowNokyc: n => `"${n}" was already in the list, but the ZIP says noKYC. Its classification was changed, please check it in the table.`,
         logNameClash: (n, u) => `Two different files are named "${n}" — keeping both, the second one runs as "${u}". Please check whether that is intended.`,
         logZipNested: n => `"${n}" is a nested ZIP and was NOT extracted — please unzip it separately and load the files individually. Then set noKYC files to noKYC in the table.`,
         logZipShort: (n, got, want) => `"${n}": only ${got} of ${want} entries extracted — the rest use an unsupported compression method. Please unzip manually.`,

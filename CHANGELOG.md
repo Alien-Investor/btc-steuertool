@@ -56,14 +56,18 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   und noKYC. Hast du solche Dateien mit v1.6 oder früher ausgewertet, erstelle die Reports neu und vergleiche sie.
 - **Rückfrage, wo „noKYC“ steht, die Datei aber als KYC zählt:** Die App und die Web-Version sperren jetzt die Berechnung und fragen nach,
   wenn der Name eines Broker-Exports (21bitcoin, Bison, Swissquote, Strike, Pocket) noKYC sagt, ebenso, wenn der Name einer Verkaufstabelle
-  noKYC sagt und darin die Spalte `no_kyc` fehlt oder nicht in jeder Zeile ausgefüllt ist. Das CLI bricht bei einem solchen Namen eines
-  Broker-Exports ab. Vorher stand der Vorgang im Steuerreport. Die Berechnung bricht außerdem ab, wenn in einer KYC-Datei von Ledger ein
+  noKYC sagt und darin die Spalte `no_kyc` fehlt oder nicht in jeder Zeile ausgefüllt ist. Das CLI bricht ab, wenn der Name
+  eines 21bitcoin-, Strike- oder Pocket-Exports noKYC sagt (Bison und Swissquote haben dort feste Dateinamen). Vorher standen diese Vorgänge
+  im Steuerreport. Die Berechnung bricht außerdem ab, wenn in einer KYC-Datei von Ledger ein
   Konto noKYC heißt oder in der `manual_sales.csv` die Notiz noKYC sagt und `no_kyc` leer ist.
 - **Ja und Nein in den eigenen Tabellen:** In den Spalten `kyc` und `no_kyc` gelten jetzt auch „WAHR“ und „FALSCH“ aus dem deutschen Excel.
   Unbekannte Einträge lehnt das Tool ab, vorher zählten sie still als Nein.
-- **Doppelt geladen, einmal als KYC und einmal als noKYC:** Enthalten zwei Quellen denselben Kauf, Verkauf oder Abgang, die eine als KYC und
-  die andere als noKYC, bricht die Berechnung ab. Vorher zählte der Bestand doppelt und stand auch im Steuerreport. Das passiert zum Beispiel,
-  wenn dieselbe Wallet einzeln und in einem ZIP mit „noKYC“ im Namen geladen wird oder ein Konto in CoinTracking umbenannt wurde.
+- **Doppelt geladen, einmal als KYC und einmal als noKYC:** Enthalten zwei Exporte denselben Kauf oder Verkauf (gleiche Zeit, Menge und
+  gleicher Betrag) oder denselben Abgang (gleiche Transaktions-ID und Menge), der eine als KYC und der andere als noKYC, bricht die Berechnung
+  ab. Vorher standen solche Vorgänge in beiden Beständen und damit auch im Steuerreport. Das passiert zum Beispiel, wenn du dieselbe Wallet
+  unter zwei Dateinamen lädst und nur eine als noKYC einstufst, oder wenn ein CoinTracking-Konto erst später einen noKYC-Namen bekam und beide
+  Exporte geladen sind. Stimmen bei Wallets nur die Eingänge überein, gibt es einen internen Hinweis. `manual_buys.csv` und
+  `manual_sales.csv` werden dabei nicht verglichen.
 - **Hinweise unabhängig von noKYC-Daten:** Lagen noKYC-Daten dabei, fehlten im Steuerreport manchmal Hinweise zu den KYC-Daten
   (doppelte Zeilen in Sammeldateien, Ledger-Exporte ohne `Account xpub`), oder die Nummern der Ledger-Wallets waren vertauscht. Heißt ein
   KYC-Konto wie ein noKYC-Konto, kann sich deshalb die Nummer in Namen wie „Bitcoin 1 (2)“ ändern. Nennst du so einen Namen in einer
@@ -72,9 +76,9 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   einer in Bitcoin bezahlten Gebühr der Kauf fehlt, und nennen dieselbe Menge.
 - **Weniger fremde Hinweise im Steuernachweis:** Dass ein Dateiformat noch nicht an einem echten Export bestätigt ist, dass eine Datei
   doppelte oder unbestätigte Vorgänge enthielt und woher die Wechselkurse stammen, steht dort nur noch, wenn ein Konto oder eine Wallet aus
-  der Datei bzw. der Kurs zu einem ausgewiesenen Vorgang gehört. Fehlen zu einem Abgang Anschaffungsdaten, stehen alle Hinweise zu den Dateien weiter im Nachweis, denn jede
-  kann die Ursache sein. Im Steuerreport stehen die Hinweise zu unbestätigtem Format und zu
-  doppelten oder unbestätigten Vorgängen der KYC-Dateien immer.
+  der Datei bzw. der Kurs zu einem ausgewiesenen Vorgang gehört. Fehlen zu einem Abgang Anschaffungsdaten, stehen alle Hinweise zu den
+  Dateien weiter im Nachweis, denn jede kann die Ursache sein. Enthält eine Datei nur unbestätigte Vorgänge, bleibt der Hinweis in jedem
+  Nachweis. Im Steuerreport stehen die Hinweise zu unbestätigtem Format und zu doppelten oder unbestätigten Vorgängen der KYC-Dateien immer.
 - **Keine „noKYC intern“ mehr wegen anderer Kryptowährungen:** Ein Ledger- oder Trezor-Export mit anderen Kryptowährungen erzeugte die Datei auch ohne
   noKYC-Vorgänge. Bei KYC-Dateien steht der Hinweis auf die übersprungenen Zeilen jetzt nur im Log.
 - **Nur noch ein Scrollbalken im Handbuch (Desktop):** Neben dem Scrollbalken des Handbuchs war der Balken der Seite dahinter zu
