@@ -246,19 +246,24 @@ def _parse_file(label: str, module, path: Path, *, internal: bool = False) -> li
 def _check_renamed_accounts(per_file) -> None:
     """Derselbe Vorgang in einer Datei als KYC, in einer anderen als noKYC: Konto zwischen zwei Exporten umbenannt.
     Er stünde im Steuerreport und zählte zusätzlich im noKYC-Bestand (Audit v1.7, r3b-5)."""
-    seen: dict[tuple, tuple[str, bool]] = {}
+    # Je Vorgang und Datei die Klassen: Enthält eine Datei ihn als KYC UND noKYC, sind es zwei echte Vorgänge, und eine
+    # zweite, überlappende Datei darf nicht abbrechen (Code-Review 31.12.2026)
+    seen: dict[tuple, dict[str, dict[bool, object]]] = {}
     for fname, txs in per_file:
         for t in txs:
             trade = t.type in (TxType.BUY, TxType.SELL)      # Käufe/Verkäufe auch ohne ID eindeutig: sekundengenau, Menge, Betrag
             # Ohne TX-ID steckt der Kontoname in der erzeugten ID, genau der hat sich geändert (r4a-1)
             key = (None if trade else t.tx_id.replace(f"-{t.source}-", "-").lower(), t.type, t.date, t.btc_amount.normalize(), t.eur_amount.normalize())
-            other = seen.setdefault(key, (fname, t.no_kyc))
-            if other[1] != t.no_kyc and other[0] != fname:
-                raise parsers.PrivateError(
-                    f"Sammelimport: {other[0]} und {fname} enthalten denselben Vorgang vom {de_date(t.date)}, einmal als KYC und "
-                    f"einmal als noKYC. Vermutlich wurde das Konto umbenannt — bitte nur den neueren Export verwenden, "
-                    f"sonst zählt der Bestand doppelt. Sind es zwei echte Vorgänge, beide Konten in eine Datei exportieren. "
-                    f"Berechnung abgebrochen.")
+            seen.setdefault(key, {}).setdefault(fname, {}).setdefault(t.no_kyc, t)
+    for files in seen.values():
+        only = {nk: next(((f, c[nk]) for f, c in files.items() if set(c) == {nk}), None) for nk in (False, True)}
+        if only[False] and only[True]:
+            (file_a, a), (file_b, b) = only[False], only[True]
+            raise parsers.PrivateError(     # mit Konten: die Oberfläche benennt die Dateien um
+                f"Sammelimport: {file_a} (Konto „{a.source}“, KYC) und {file_b} (Konto „{b.source}“, noKYC) enthalten denselben "
+                f"Vorgang vom {de_date(a.date)}. Vermutlich wurde das Konto umbenannt — bitte nur den neueren Export verwenden, "
+                f"sonst zählt der Bestand doppelt. Sind es zwei echte Vorgänge, beide Konten in eine Datei exportieren. "
+                f"Berechnung abgebrochen.")
 
 
 def _check_both_classes(transactions, sammel_sources: set[str]) -> None:
@@ -690,11 +695,12 @@ def load_all_transactions(data_dir: Path):
     # (manual-sales.csv, verkaeufe.csv) verschwand bisher ohne ein Wort.
     for p in _find(data_dir, "*.csv"):
         if p.name not in root_consumed:
-            parsers.warn_fmt(
-                "{file}: keinem Parser zugeordnet — NICHT geladen. Im Hauptordner werden nur "
+            parsers.warn_both(
+                f"{parsers.cell(p.name)}: keinem Parser zugeordnet — NICHT geladen. Im Hauptordner werden nur "
                 "manual_buys.csv, manual_sales.csv und transfer_zuordnung.csv gelesen; Broker-Exporte "
                 "gehören nach Broker/, BitBox-Exporte nach bitbox/.",
-                file=parsers.FileRef(p.name, "Eine Datei im Hauptordner"), internal=_hides(p.name),
+                "Eine Datei im Hauptordner: keinem Parser zugeordnet — NICHT geladen. Bitte Ort und Dateinamen prüfen.",
+                internal=_hides(p.name),
             )
 
     # Nicht zugeordnete CSVs im Broker-Ordner melden — CLI-Pendant zum GUI-Prinzip

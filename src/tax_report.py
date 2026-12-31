@@ -397,7 +397,7 @@ class TaxReport:
             lines.append(f"  Steuerreport:       steuerreport_{year_label}.txt")
         else:
             lines.append(f"  Für {year_label} gibt es keinen Steuernachweis und keinen Steuerreport:")
-            lines.append("  im Jahr liegen nur noKYC-Vorgänge.")
+            lines.append("  im Jahr gibt es dafür keine KYC-Vorgänge.")
         lines.append("=" * 72)
         lines.extend(combined)
         # Warnungen, die noKYC-Vorgänge betreffen: stehen bewusst NUR hier,

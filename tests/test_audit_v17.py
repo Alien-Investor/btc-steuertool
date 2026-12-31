@@ -761,11 +761,26 @@ class RoundFourTest(unittest.TestCase):
     def test_renamed_account_with_a_deposit_only_stops(self):
         row = self.CT.format(t="Deposit", b="0.05", bc="BTC", s="", sc="", x="{x}", g="", c="", id="")
         self.stops({**self.KYC, "Broker/cointracking_a.csv": HCT + row.format(x="Kasse"),
-                    "Broker/cointracking_b.csv": HCT + row.format(x="Kasse noKYC")}, "umbenannt", "in eine Datei")
+                    "Broker/cointracking_b.csv": HCT + row.format(x="Kasse noKYC")}, "umbenannt", "in eine Datei", "Konto „Kasse“, KYC")
+
+    def test_notes_about_files_do_not_reach_unrelated_documents(self):
+        """Code-Review: unbekanntes Bitcoin-Kürzel nur bei beteiligter Wallet, keine Ordnerliste in offiziellen Dokumenten."""
+        row = "2024-05-01T10:00:00.000Z,Confirmed,{c},IN,0.07,0.0001,h{n},Bitcoin 1,xpub1,EUR,0,0\n"
+        docs = reports({"Broker/21bitcoin-gesamt.csv": self.KYC["Broker/21bitcoin-gesamt.csv"]
+                        + "2,21bitcoin,Depot,10.06.2023 10:00:00,EUR,500.00,BTC,0.01000000,EUR,0.00,trade,,\n",
+                        "wallets/l.csv": HLE + row.format(c="BTC", n=1) + row.format(c="XBT", n=2), "verkaeufe.csv": "a,b\n1,2\n"})
+        self.assertNotIn("unbekannten Kürzel", docs["steuernachweis_2023.txt"])
+        self.assertIn("unbekannten Kürzel", " ".join(docs["steuerreport_2023.txt"].split()))
+        for n, text in docs.items():
+            if "intern" not in n:
+                self.assertNotIn("transfer_zuordnung", text, n)
 
     def test_honest_equal_transactions_do_not_stop(self):
         # gleicher Kauf in KYC- und noKYC-Konto EINER Datei
         reports({"Broker/cointracking.csv": HCT + self.buy("Kraken") + self.buy("Bisq")})
+        # … auch wenn eine zweite, überlappende Datei beide Konten noch einmal enthält
+        both = HCT + self.buy("Kraken") + self.buy("Bisq")
+        reports({"Broker/cointracking_2024.csv": both, "Broker/cointracking_gesamt.csv": both})
         # zwei Eingänge gleicher Höhe mit verschiedener TX-ID in zwei Dateien
         head = ('"Type","Buy Amount","Buy Currency","Sell Amount","Sell Currency","Fee","Fee Currency","Exchange","Trade-Group",'
                 '"Comment","Date","Liquidity pool (optional)","Tx-ID (optional)"\n')

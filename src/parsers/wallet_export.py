@@ -147,7 +147,7 @@ def emit_stats(stats: Stats, *, label: str, filename: str, no_kyc: bool, txs: li
         warn_fmt("{file}: " + _STAT_TEXT[kind].replace("{n}", str(n)).replace("{year}", str(year)),
                  internal=no_kyc, log_only=kind == "other_coin" and not no_kyc,
                  year=year if kind != "unconfirmed" else None,
-                 txs=txs if kind == "unconfirmed" else None,
+                 txs=txs if kind in ("unconfirmed", "btc_alias") else None,      # ganze Datei betroffen (a-3)
                  file=FileRef(filename, f"ein {label}-Export"))
 
 
