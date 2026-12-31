@@ -246,19 +246,22 @@ def _parse_file(label: str, module, path: Path, *, internal: bool = False) -> li
 def _check_renamed_accounts(per_file) -> None:
     """Derselbe Vorgang in einer Datei als KYC, in einer anderen als noKYC: Konto zwischen zwei Exporten umbenannt.
     Er stünde im Steuerreport und zählte zusätzlich im noKYC-Bestand (Audit v1.7, r3b-5)."""
-    # Je Vorgang und Datei die Klassen: Enthält eine Datei ihn als KYC UND noKYC, sind es zwei echte Vorgänge, und eine
-    # zweite, überlappende Datei darf nicht abbrechen (Code-Review 31.12.2026)
-    seen: dict[tuple, dict[str, dict[bool, object]]] = {}
+    # Je Vorgang und Datei die Konten: Zwei echte Vorgänge sind es nur, wenn EINE Datei beide Konten damit enthält. Dann
+    # darf eine zweite, überlappende Datei nicht abbrechen (Code-Review und Nachprüfung 31.12.2026)
+    seen: dict[tuple, dict[str, dict[tuple[bool, str], object]]] = {}
     for fname, txs in per_file:
         for t in txs:
             trade = t.type in (TxType.BUY, TxType.SELL)      # Käufe/Verkäufe auch ohne ID eindeutig: sekundengenau, Menge, Betrag
             # Ohne TX-ID steckt der Kontoname in der erzeugten ID, genau der hat sich geändert (r4a-1)
             key = (None if trade else t.tx_id.replace(f"-{t.source}-", "-").lower(), t.type, t.date, t.btc_amount.normalize(), t.eur_amount.normalize())
-            seen.setdefault(key, {}).setdefault(fname, {}).setdefault(t.no_kyc, t)
+            seen.setdefault(key, {}).setdefault(fname, {}).setdefault((t.no_kyc, t.source), t)
     for files in seen.values():
-        only = {nk: next(((f, c[nk]) for f, c in files.items() if set(c) == {nk}), None) for nk in (False, True)}
-        if only[False] and only[True]:
-            (file_a, a), (file_b, b) = only[False], only[True]
+        kyc = [(f, t) for f, c in files.items() for (nk, _), t in c.items() if not nk]
+        nokyc = [(f, t) for f, c in files.items() for (nk, _), t in c.items() if nk]
+        both = {(a.source, b.source) for fa, a in kyc for fb, b in nokyc if fa == fb}
+        hit = next(((*x, *y) for x in kyc for y in nokyc if (x[1].source, y[1].source) not in both), None)
+        if hit:
+            file_a, a, file_b, b = hit
             raise parsers.PrivateError(     # mit Konten: die Oberfläche benennt die Dateien um
                 f"Sammelimport: {file_a} (Konto „{a.source}“, KYC) und {file_b} (Konto „{b.source}“, noKYC) enthalten denselben "
                 f"Vorgang vom {de_date(a.date)}. Vermutlich wurde das Konto umbenannt — bitte nur den neueren Export verwenden, "

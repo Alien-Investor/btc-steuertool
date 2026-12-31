@@ -98,6 +98,7 @@ Ledger    Operation Date,Status,Currency Ticker,Operation Type,Operation Amount,
   unbekannter Gebühr bzw. noKYC-Direktkauf auch für einen bis 1 % kleineren KYC-Eingang im Zeitfenster. Gleicher Name in KYC und
   noKYC gilt für alle Quellen außer `manual` (auch Sammelimport-Konten). Ledger-Konten werden über ALLE Dateien gemeinsam nach xpub
   nummeriert (`main._number_ledger_accounts`), derselbe xpub unter zwei Namen (umbenannt, alter Export liegt dabei) → Abbruch.
+  Leere Spalte zählt wie eine fehlende; gleicher Name mit und ohne xpub → zwei Wallets und Hinweis.
   Dieselbe Wallet doppelt geladen: gleicher Abgang in zwei Wallets → Abbruch, nur gleiche Eingänge und vollständig enthalten →
   Hinweis (`main._check_same_wallet_twice`). Jahre allein mit noKYC-Vorgängen bekommen keine offiziellen Dokumente
   (`report_years(official=True)`). Dateinamen werden als Wallet-Name von Steuer-/Bidi-Zeichen bereinigt.

@@ -121,7 +121,7 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
             ledger_keys[id(tx)] = (g["name"], key)
             txs.append(tx)
 
-    if keyless:
+    if keyless and txs:
         ledger_noxpub.append((txs, no_kyc))
     for (typ, year), n in sorted(unknown.items(), key=lambda kv: (kv[0][1] or 0, kv[0][0])):
         warn_fmt("{file}: {n} BTC-Zeile(n) mit unbekanntem Typ '{typ}' nicht verarbeitet.",

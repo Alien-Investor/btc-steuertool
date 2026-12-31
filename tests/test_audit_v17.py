@@ -764,12 +764,13 @@ class RoundFourTest(unittest.TestCase):
                     "Broker/cointracking_b.csv": HCT + row.format(x="Kasse noKYC")}, "umbenannt", "in eine Datei", "Konto „Kasse“, KYC")
 
     def test_notes_about_files_do_not_reach_unrelated_documents(self):
-        """Code-Review: unbekanntes Bitcoin-Kürzel nur bei beteiligter Wallet, keine Ordnerliste in offiziellen Dokumenten."""
+        """Code-Review: keine Ordnerliste in offiziellen Dokumenten. Ein unbekanntes Bitcoin-Kürzel steht in jedem Nachweis:
+        Die übersprungene Zeile kann ein Abgang sein."""
         row = "2024-05-01T10:00:00.000Z,Confirmed,{c},IN,0.07,0.0001,h{n},Bitcoin 1,xpub1,EUR,0,0\n"
         docs = reports({"Broker/21bitcoin-gesamt.csv": self.KYC["Broker/21bitcoin-gesamt.csv"]
                         + "2,21bitcoin,Depot,10.06.2023 10:00:00,EUR,500.00,BTC,0.01000000,EUR,0.00,trade,,\n",
                         "wallets/l.csv": HLE + row.format(c="BTC", n=1) + row.format(c="XBT", n=2), "verkaeufe.csv": "a,b\n1,2\n"})
-        self.assertNotIn("unbekannten Kürzel", docs["steuernachweis_2023.txt"])
+        self.assertIn("unbekannten Kürzel", " ".join(docs["steuernachweis_2023.txt"].split()))
         self.assertIn("unbekannten Kürzel", " ".join(docs["steuerreport_2023.txt"].split()))
         for n, text in docs.items():
             if "intern" not in n:
@@ -1052,7 +1053,8 @@ class HermesTest(unittest.TestCase):
     def test_more_platforms_without_kyc(self):
         for name in ("RetoSwap", "Reto Swap", "haveno-reto", "Mostro P2P", "Vexl"):
             self.assertTrue(parsers.is_nokyc_account(name), name)
-        for name in ("Reto Mueller", "Kraken Swap", "Paxful"):      # Paxful verlangte KYC
+        # Paxful verlangte KYC
+        for name in ("Reto Mueller", "Kraken Swap", "Paxful", "Familie Vexler", "Mostrowski", "SafeHavenOne", "CuxhavenOst"):
             self.assertFalse(parsers.is_nokyc_account(name), name)
 
     def test_ledger_account_with_and_without_xpub(self):
@@ -1069,6 +1071,20 @@ class HermesTest(unittest.TestCase):
         out = self.led("2024-06-01", "OUT", "0.01", "h{0}", ",")
         files = {f"wallets/{i}.csv": HLE + self.led("2024-02-01", "IN", "0.05", f"g{i}", ",") + out.format(i) for i in (1, 2)}
         self.assertIn("2 Exporte ohne „Account xpub“", " ".join(reports(files)["steuerreport_2024.txt"].split()))
+        # Eine Datei nur mit anderen Kryptowährungen zählt nicht mit
+        del files["wallets/2.csv"]
+        files["wallets/eth.csv"] = self.HLN + self.led("2024-02-01", "IN", "0.05", "e1").replace(",BTC,", ",ETH,")
+        self.assertNotIn("Exporte ohne „Account xpub“", " ".join(reports(files)["steuerreport_2024.txt"].split()))
+
+    def test_renamed_account_with_a_twin(self):
+        """Umbenanntes Konto, während ein anderes Konto denselben Vorgang enthält: Abbruch. Gesamtdatei plus je Konto eine: keiner."""
+        buy = RoundFourTest().buy
+        for twin in ("Bisq", "Kraken"):
+            with self.assertRaisesRegex(Exception, "umbenannt"):
+                reports({"Broker/cointracking_a.csv": HCT + buy("Kasse") + buy(twin),
+                         "Broker/cointracking_b.csv": HCT + buy("Kasse noKYC") + buy(twin)})
+        reports({"Broker/cointracking_a.csv": HCT + buy("Kraken") + buy("Bisq"), "Broker/cointracking_b.csv": HCT + buy("Kraken"),
+                 "Broker/cointracking_c.csv": HCT + buy("Bisq")})
 
 
 if __name__ == "__main__":

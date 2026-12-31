@@ -94,13 +94,13 @@ def is_nokyc_name(name: str) -> bool:
 
 # Trennzeichen nur an der Wortgrenze der Namen: „Kraken bis Q3 2024“ ist nicht Bisq (r3b-1)
 _NOKYC_PLATFORM = re.compile(r"bisq(?!uit)|(?<!im)peach(?!tree)|robo[^a-z0-9]*sats|hodl[^a-z0-9]*hodl"
-                             r"|agora[^a-z0-9]*desk|lnp2p[^a-z0-9]*bot|reto[^a-z0-9]*swap|haveno|mostro|vexl")
+                             r"|agora[^a-z0-9]*desk|lnp2p[^a-z0-9]*bot|reto[^a-z0-9]*swap|haveno(?!n|st)|mostro(?!w)|vexl(?!er)")
 
 
 def is_nokyc_account(name: str) -> bool:
     """Name nennt eine Plattform ohne KYC („Robo Sats“, „Hodl-Hodl“) oder selbst „noKYC“ (Audit v1.7,
     r2a-1). Immer den vollen Namen prüfen, nie den gekürzten (r2a-2). Für Konten und Ordner; andere
-    Wörter mit demselben Anfang (Bisquit, Peachtree) zählen nicht (r3a-9)."""
+    Wörter mit demselben Anfang (Bisquit, Peachtree, Vexler) zählen nicht (r3a-9)."""
     return is_nokyc_name(name or "") or bool(_NOKYC_PLATFORM.search(_sanitize(name or "").lower()))
 
 

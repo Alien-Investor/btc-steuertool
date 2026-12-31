@@ -73,7 +73,7 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   KYC-Konto wie ein noKYC-Konto, kann sich deshalb die Nummer in Namen wie „Bitcoin 1 (2)“ ändern. Nennst du so einen Namen in einer
   eigenen Tabelle, prüfe ihn.
 - **Ledger-Konto mit und ohne `Account xpub`:** Steht ein Konto unter demselben Namen in einem Export mit und in einem ohne diese Angabe,
-  zählt es als zwei Wallets. Darauf weist jetzt eine Meldung hin, vorher geschah das still.
+  zählt es als zwei Wallets. Darauf weist jetzt eine Meldung hin. Vorher geschah das still, wenn sich die Exporte nicht überschnitten.
 - **Fehlende Anschaffungsdaten bei Gebühren:** Steuerreport und Steuernachweis weisen jetzt auch dann mit „ACHTUNG“ darauf hin, wenn nur zu
   einer in Bitcoin bezahlten Gebühr der Kauf fehlt, und nennen dieselbe Menge.
 - **Weniger fremde Hinweise im Steuernachweis:** Dass ein Dateiformat noch nicht an einem echten Export bestätigt ist, dass eine Datei
