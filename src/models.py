@@ -117,6 +117,11 @@ class Transaction:
     # Übertrags-Zuordnung verbindet solche Vorgänge mit dem passenden
     # Eingang bzw. Abgang (transfer_matching).
     direct: bool = False
+    # Woher der Wechselkurs dieses Vorgangs stammt: "ezb" (Tabelle), "manuell"
+    # (fx_cache.json), leer = in EUR gebucht. Je Vorgang, nie je Lauf: der Nachweis
+    # nennt die Kursquelle nur für seine eigenen Vorgänge — ein Merker über den ganzen
+    # Lauf verriet einen noKYC-Kauf in USD/CHF (Audit v1.7, a-1).
+    fx: frozenset = frozenset()
 
     _DECIMAL_FIELDS = ("btc_amount", "eur_amount", "eur_price_per_btc", "fee_eur", "fee_btc")
 
@@ -171,6 +176,13 @@ class Lot:
     tx_id: str
     no_kyc: bool = False
     wallet: str = ""        # Wallet, in der das Lot gerade liegt (wandert mit Überträgen)
+    # Nummern der Umbuchungen, über die das Lot gewandert ist (engine.move_no); Teil-Lots
+    # erben den Weg. Der Nachweis liest ihn hier ab, statt ihn über Zeitstempel zu
+    # suchen: manual_* kennt nur den Tag, die Engine bucht dann anders (Audit v1.7, b-1).
+    # Verkettet als (Weg davor, Nummer), damit Teil-Lots ihn teilen: als flache Liste kopierte jedes
+    # ihn ganz, 2.000 Umbuchungen brauchten 4,5 GB (r2c-1). Lesen mit `way`, nie vergleichen oder ausgeben.
+    path: tuple = field(default=(), compare=False, repr=False)
+    fx: frozenset = frozenset()   # Kursquelle des Kaufs (Transaction.fx)
 
 
 @dataclass
@@ -185,6 +197,8 @@ class DisposalMatch:
     holding_days: int
     is_tax_free: bool           # Haltedauer > 365 Tage
     lot_wallet: str = ""        # Wallet, aus der das Lot verbraucht wurde
+    lot_path: tuple = field(default=(), compare=False, repr=False)   # Lot.path des verbrauchten Lots
+    lot_fx: frozenset = frozenset()   # Kursquelle seines Kaufs
 
 
 @dataclass
@@ -238,6 +252,18 @@ class SellResult:
         if self.kind == DisposalKind.FEE and self.fee_price_per_btc is not None:
             return self.sell_tx.fee_btc * self.fee_price_per_btc
         return Decimal("0")
+
+    @property
+    def proceeds_tax_free_eur(self) -> Decimal:
+        """Teil von proceeds_eur, der auf Einheiten nach Ablauf der Jahresfrist entfällt
+        (vor Gebühren; Anlage SO ab 2026, „Veräußerungen außerhalb der Veräußerungsfrist“).
+        Mengen ohne Anschaffungsdaten zählen nicht mit, ihre Haltedauer ist unbekannt."""
+        free = sum((m.btc_used for m in self.matches if m.is_tax_free), start=Decimal("0"))
+        if not free or not self.disposed_btc:
+            return Decimal("0")
+        if free == self.disposed_btc:
+            return self.proceeds_eur
+        return self.proceeds_eur * free / self.disposed_btc
 
     @property
     def is_fully_covered(self) -> bool:

@@ -206,12 +206,19 @@ Rechenschritte der Engine und Zuordnung der Überträge (Stufen, Umbuchung, fehl
   bekommt das BZSt die Verkaufssummen von EU-Anbietern, KStTG), Umbuchungen nur auf dem Weg der abgegebenen Lots (`wallet_report.disposal_moves`,
   jahresübergreifend), „Datenquellen“ nur beteiligte Exporte. Keine Käufe, keine Zähler über alle Jahre. Die vollständige
   Übersicht für eine Anforderung (Rn. 101–104) ist der Steuerreport.
+- **Warnungen (Audit v1.7):** Betrifft eine Warnung eine ganze Datei, bekommt sie deren Vorgänge mit (`txs=`), sonst steht sie in jedem Nachweis (a-3).
+  Meldungen mit Ordner- oder Musterlisten nur per `warn_both`, die offizielle Fassung ohne „nokyc“/„bisq“ (a-5). Harmlose Hinweise `log_only=True`,
+  sonst entsteht bei reinen KYC-Daten ein `nokyc_intern` (a-8). „nokyc“ im Namen nur über `parsers.is_nokyc_name` bzw. `isNokycPath` (GUI),
+  Konten nur über `parsers.is_nokyc_account` mit vollem Namen (a-4, r2a-1). Sagt der Nutzer irgendwo noKYC (Datei, ZIP, Konto, Notiz, Spalte), zählt der
+  Vorgang nie still als KYC: fragen, abbrechen oder intern melden (r3a-1 bis 3). Derselbe Vorgang in einer KYC- und einer noKYC-Quelle bricht ab
+  (`main._check_both_classes`, r4a-1). Zählen, Nummern und Hinweise immer je Klasse getrennt (r2a-4 bis 7).
+- **Zeile 49 Anlage SO ab 2026:** `tax_report.long_term_proceeds_lines`, vor Gebühren (Pocket, `manual_sales`: Auszahlungsbetrag), nur KYC in offiziellen Dokumenten, gemeinsame Summe nur in `nokyc_intern`.
 - **KYC/noKYC-Sperre (Release-Audit v1.4, zwei Runden):** gleiche TX-ID zwischen JEDEM noKYC-Abgang (auch GIFT_OUT, nur Gebühr,
   teilweise verbunden) und einem KYC-Eingang bricht ab; ohne TX-ID auch ein bis 1 % kleinerer Eingang bei unbekannter Gebühr.
   Eine Quelle (außer `manual`) in beiden Klassen bricht ab. Dedup je Quelle und Klasse. Offizielle Dokumente nur für
   `report_years(official=True)` — ein Jahr allein mit noKYC-Vorgängen verriete sich sonst durch einen leeren Report.
 - **GUI-Fehler:** im `catch` von `runCalc` den Vergleich `inputVersion !== myVersion` VOR `invalidateResults()` (das zählt hoch);
-  sonst erreicht kein Abbruch den Nutzer (R2-H1, bestand in v1.2–v1.3). Der Worker kürzt Python-Tracebacks auf die Meldung.
+  sonst erreicht kein Abbruch den Nutzer (R2-H1). Der Worker kürzt Python-Tracebacks auf die Meldung.
 - **`mode="global"` muss die alte Rechnung exakt reproduzieren** — Änderungen an der walletbezogenen
   Logik nie in den globalen Zweig tragen (Audit-Fund: Bisq-Gebühr-Fix wirkte sonst auch dort).
 - **Git:** `git add` und `git commit` immer getrennt ausführen (kombiniert sieht der OpSec-Hook ein

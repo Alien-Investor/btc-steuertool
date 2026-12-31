@@ -20,7 +20,10 @@ esac
 NOTES="$(awk '/^release_notes:/{print $2}' zapstore.yaml)"
 trap 'rm -f .zapstore-lauf.md .zapstore-lauf.yaml' EXIT
 sed -E 's/^## v([0-9]+(\.[0-9]+)+)( .*)?$/## [\1]\3/' "$NOTES" > .zapstore-lauf.md
-grep -qE '^## \[[0-9]' .zapstore-lauf.md || { echo "FEHLER: in $NOTES kein Versionskopf der Form „## v1.7 …“ gefunden"; exit 1; }
+VER="$(sed -n 's/^VERSION_NAME=//p' VERSION | tr -d "\"' ")"
+# Genau ein Kopf der aktuellen Version, mit Datum: sonst ginge „in Arbeit“ in die Release-Notiz (Audit v1.7, c-6 und r2c-9)
+awk -v v="$VER" 'BEGIN{p="## [" v "] — "} $1=="##" && $2=="[" v "]" {n++} index($0,p)==1 && substr($0,length(p)+1) ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ {ok++} END{exit !(n==1 && ok==1)}' .zapstore-lauf.md \
+  || { echo "FEHLER: in $NOTES muss genau ein Kopf „## v$VER — JJJJ-MM-TT“ stehen"; exit 1; }
 sed 's#^release_notes:.*#release_notes: ./.zapstore-lauf.md#' zapstore.yaml > .zapstore-lauf.yaml
 
 echo "→ Starte zsp publish (Signer aus $ENVF, Amber-Push gleich bestätigen)…"

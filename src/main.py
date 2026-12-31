@@ -103,8 +103,7 @@ def _dedup_files(per_file: list[tuple[str, list]], label: str, internal: bool = 
     seen: set = set()
     result = []
     for fname, txs in per_file:
-        dropped = 0
-        dropped_nokyc = False
+        dropped: list = []
         file_keys = []
         for tx in txs:
             # Mengen numerisch vergleichen: 0.01 und 0.01000000 sind dieselbe Transaktion
@@ -114,22 +113,27 @@ def _dedup_files(per_file: list[tuple[str, list]], label: str, internal: bool = 
                 # Wallets ist kein überlappender Export — nur innerhalb derselben Wallet abgleichen
                 key += (tx.source,)
             if key in seen:
-                dropped += 1
-                dropped_nokyc = dropped_nokyc or tx.no_kyc
+                dropped.append(tx)
             else:
                 result.append(tx)
             file_keys.append(key)
         seen.update(file_keys)
-        if dropped:
+        # Je Klasse getrennt: eine gemischte Datei verlor sonst die offizielle Warnung (Audit v1.7, r2a-4)
+        for nk in (False, True):
+            gone = [t for t in dropped if t.no_kyc == nk]
+            if not gone:
+                continue
             # Der Dateiname ist hier ein privates Label (Wallet-Name!) und wird im
             # Finanzamt-Kanal redigiert — die Warnung selbst bleibt aber sichtbar,
-            # sie ist eine methodisch relevante Angabe (SA2-06).
+            # sie ist eine methodisch relevante Angabe (SA2-06). Mit den übersprungenen
+            # Vorgängen: im Nachweis nur, wenn ihre Quelle beteiligt ist (Audit v1.7, a-3).
             parsers.warn_fmt(
                 "{label}: {n} Transaktion(en) aus {file} übersprungen — "
                 "identisch mit einer bereits geladenen Datei (überlappende Exporte?). "
                 "Bitte pro Broker nur einen lückenlosen Export verwenden.",
-                internal=internal or dropped_nokyc, label=label, n=dropped,
+                internal=internal or nk, label=label, n=len(gone),
                 file=parsers.FileRef(fname, "einer weiteren Datei desselben Brokers"),
+                txs=gone,
             )
     return result
 
@@ -208,15 +212,22 @@ def _parse_file(label: str, module, path: Path, *, internal: bool = False) -> li
     err = parsers.PrivateError if (internal or label.startswith("manual")) else ValueError
     try:
         txs = module.parse(path)
+    except parsers.PrivateError:
+        raise       # behält sein Kennzeichen, auch aus einer KYC-Datei (Ledger-Konto „noKYC“, r3a-2)
     except ValueError as e:
         msg = str(e)
         raise err(msg if path.name in msg else f"{label} {path.name}: {msg}") from None
+    except MemoryError:
+        raise       # nicht die Datei ist schuld; die Oberfläche startet danach neu (r3b-3)
     except Exception as e:
         # Nicht nur die erwarteten Typen: auch ein RuntimeError (fehlender Wechselkurs) aus einer
         # noKYC-fähigen Datei muss als privat gelten (Audit v1.4, R4-B6)
         if not isinstance(e, (KeyError, AttributeError, TypeError, IndexError, ArithmeticError,
-                              UnicodeDecodeError)) and err is ValueError:
-            raise
+                              UnicodeDecodeError, RecursionError)):
+            if err is ValueError:
+                raise
+            if isinstance(e, RuntimeError):      # Wechselkurs oder fx_cache.json, nicht die Broker-Datei (r2c-3)
+                raise err(str(e)) from None
         raise err(
             f"{label} {path.name}: Datei konnte nicht gelesen werden ({type(e).__name__}: {e}). "
             f"Hat der Anbieter das Exportformat geändert oder ist die Datei beschädigt?"
@@ -225,12 +236,75 @@ def _parse_file(label: str, module, path: Path, *, internal: bool = False) -> li
         n = _nonempty_lines(path) - 1
         if n > 0:
             parsers.warn_fmt(
-                "{label}: {file} enthält {n} Datenzeile(n), aber keine davon ergab eine Transaktion — "
-                "bitte prüfen, ob das die richtige Datei ist (Exportformat, Zeitraum).",
+                parsers.NO_TX_TEXT,
                 internal=internal, label=label, n=n,
                 file=parsers.FileRef(path.name, "eine der eingelesenen Dateien"),
             )
     return txs
+
+
+def _check_renamed_accounts(per_file) -> None:
+    """Derselbe Vorgang in einer Datei als KYC, in einer anderen als noKYC: Konto zwischen zwei Exporten umbenannt.
+    Er stünde im Steuerreport und zählte zusätzlich im noKYC-Bestand (Audit v1.7, r3b-5)."""
+    seen: dict[tuple, tuple[str, bool]] = {}
+    for fname, txs in per_file:
+        for t in txs:
+            trade = t.type in (TxType.BUY, TxType.SELL)      # Käufe/Verkäufe auch ohne ID eindeutig: sekundengenau, Menge, Betrag
+            # Ohne TX-ID steckt der Kontoname in der erzeugten ID, genau der hat sich geändert (r4a-1)
+            key = (None if trade else t.tx_id.replace(f"-{t.source}-", "-").lower(), t.type, t.date, t.btc_amount.normalize(), t.eur_amount.normalize())
+            other = seen.setdefault(key, (fname, t.no_kyc))
+            if other[1] != t.no_kyc and other[0] != fname:
+                raise parsers.PrivateError(
+                    f"Sammelimport: {other[0]} und {fname} enthalten denselben Vorgang vom {de_date(t.date)}, einmal als KYC und "
+                    f"einmal als noKYC. Vermutlich wurde das Konto umbenannt — bitte nur den neueren Export verwenden, "
+                    f"sonst zählt der Bestand doppelt. Sind es zwei echte Vorgänge, beide Konten in eine Datei exportieren. "
+                    f"Berechnung abgebrochen.")
+
+
+def _check_both_classes(transactions, sammel_sources: set[str]) -> None:
+    """Dieselbe Wallet oder dasselbe Konto unter zwei Namen geladen, einmal als KYC und einmal als noKYC: Der
+    noKYC-Bestand stünde im Steuerreport und zählte doppelt (Audit v1.7, r4a-1).
+
+    Gleicher Abgang (TX-ID und Menge, mit oder ohne Gebühr) oder gleicher Handel (sekundengenau, Menge, Betrag) →
+    Abbruch. Nur ein gleicher Eingang → Hinweis, nur intern. Zwei Konten aus Sammeldateien vergleicht
+    _check_renamed_accounts; manual_*.csv kennt nur den Tag und trägt beide Klassen."""
+    nokyc: dict[tuple, str] = {}
+
+    def keys(t):
+        if t.type in (TxType.BUY, TxType.SELL):
+            return [(t.type, t.date, t.btc_amount.normalize(), t.eur_amount.normalize())]
+        if not t.tx_id:
+            return []
+        if t.type == TxType.TRANSFER_IN:
+            return [("in", t.tx_id.lower(), t.btc_amount.normalize())]
+        return [("out", t.tx_id.lower(), a.normalize()) for a in {t.btc_amount, t.btc_amount + t.fee_btc}]
+
+    txs = [t for t in transactions if t.source != "manual"]
+    for t in txs:
+        if t.no_kyc:
+            for key in keys(t):
+                nokyc.setdefault(key, t.source)
+    same_in: dict[tuple[str, str], int] = {}
+    for t in txs:
+        if t.no_kyc:
+            continue
+        for key in keys(t):
+            other = nokyc.get(key)
+            if other is None or {t.source, other} <= sammel_sources:
+                continue
+            if key[0] == "in":
+                same_in[(t.source, other)] = same_in.get((t.source, other), 0) + 1
+                continue
+            raise parsers.PrivateError(
+                f"„{wallet_label(t.source)}“ (KYC) und „{wallet_label(other)}“ (noKYC) enthalten denselben Vorgang vom {de_date(t.date)}. "
+                f"Vermutlich ist dieselbe Wallet oder dasselbe Konto zweimal geladen, einmal als KYC und einmal als noKYC. "
+                f"Bitte nur eine der beiden Quellen laden und richtig einstufen, sonst steht der noKYC-Bestand im "
+                f"Steuerreport und zählt doppelt. Berechnung abgebrochen.")
+    for (a, b), n in sorted(same_in.items()):
+        parsers.warn_fmt(
+            "{a} (KYC) und {b} (noKYC) enthalten dieselben Eingänge ({n}). Ist dieselbe Wallet zweimal geladen, eine der beiden "
+            "Dateien entfernen, sonst zählt der Bestand doppelt und steht im Steuerreport.",
+            internal=True, a=wallet_label(a), b=wallet_label(b), n=n)
 
 
 def _warn_double_loaded_wallets(sammel_txs: list, all_txs: list) -> None:
@@ -239,23 +313,23 @@ def _warn_double_loaded_wallets(sammel_txs: list, all_txs: list) -> None:
     würde doppelt gezählt. Nur melden — welche Datei weg soll, entscheidet der Nutzer."""
     # Nur innerhalb derselben Klasse vergleichen (Audit v1.4, B3): eine KYC-Warnung, die auf
     # eine noKYC-Quelle zeigt, verriete deren Existenz im offiziellen Dokument
-    others: dict[tuple[str, TxType, bool], str] = {}
+    others: dict[tuple[str, TxType, bool], object] = {}
     sammel_sources = {s.source for s in sammel_txs}     # einmal bilden (Audit v1.4: war quadratisch)
     for t in all_txs:
         if t.tx_id and t.source not in sammel_sources:
-            others.setdefault((t.tx_id.lower(), t.type, t.no_kyc), t.source)
-    seen: set[tuple[str, str]] = set()
+            others.setdefault((t.tx_id.lower(), t.type, t.no_kyc), t)
+    pairs: dict[tuple[str, str, bool], list] = {}
     for t in sammel_txs:
-        key = (t.tx_id.lower(), t.type, t.no_kyc)
-        if t.tx_id and key in others and (t.source, others[key]) not in seen:
-            seen.add((t.source, others[key]))
-            parsers.warn_fmt(
-                "Sammelimport: Konto '{a}' enthält dieselbe Transaktions-ID in gleicher Richtung wie {b} — "
-                "ist diese Wallet doppelt geladen (Sammelimport UND eigener Export)? Dann eine der "
-                "Quellen entfernen, sonst zählt der Bestand doppelt.",
-                internal=t.no_kyc, a=t.source,
-                b=parsers.FileRef(others[key], "eine andere eingelesene Quelle") if own_wallet(others[key]) else others[key],
-            )
+        other = others.get((t.tx_id.lower(), t.type, t.no_kyc)) if t.tx_id else None
+        if other is not None:
+            pairs.setdefault((t.source, other.source, t.no_kyc), []).extend((t, other))
+    for (a, b, nk), txs in pairs.items():
+        parsers.warn_fmt(
+            "Sammelimport: Konto '{a}' enthält dieselbe Transaktions-ID in gleicher Richtung wie {b} — "
+            "ist diese Wallet doppelt geladen (Sammelimport UND eigener Export)? Dann eine der "
+            "Quellen entfernen, sonst zählt der Bestand doppelt.",
+            internal=nk, a=a, b=parsers.FileRef(b, "eine andere eingelesene Quelle") if own_wallet(b) else b, txs=txs,
+        )
 
 
 def _resolve_dst(transactions) -> None:
@@ -264,13 +338,14 @@ def _resolve_dst(transactions) -> None:
     die andere Lesart, gilt diese — sonst lief ein Abgang vor dem Eingang seiner Lots (Audit v1.4)."""
     if not parsers.dst_candidates:
         return
+    # Eine noKYC-Quelle darf keine KYC-Zeit verschieben: Gebühr und Haltefrist im Nachweis hingen daran (r3a-6)
     by_txid: dict[str, set] = {}
     for t in transactions:
         if t.tx_id:
-            by_txid.setdefault(t.tx_id.lower(), set()).add((t.source, t.date))
+            by_txid.setdefault(t.tx_id.lower(), set()).add((t.source, t.date, t.no_kyc))
     alts = {id(tx): alt for tx, alt in parsers.dst_candidates}
     for tx, alt in parsers.dst_candidates:
-        if tx.tx_id and any(src != tx.source and d == alt for src, d in by_txid.get(tx.tx_id.lower(), ())):
+        if tx.tx_id and any(src != tx.source and d == alt and (tx.no_kyc or not nk) for src, d, nk in by_txid.get(tx.tx_id.lower(), ())):
             tx.date = alt
             del alts[id(tx)]
     # Danach die Reihenfolge der Datei: Electrum und Sparrow schreiben aufsteigend nach Zeit
@@ -292,20 +367,26 @@ def _number_ledger_accounts(txs) -> None:
     Gleichnamige Konten mit verschiedenem xpub („Bitcoin 1“ auf zwei Geräten) werden nach xpub
     sortiert durchnummeriert: „Bitcoin 1“, „Bitcoin 1 (2)“ — gleich in jeder Datei, egal welche
     Konten ein Export enthält. Derselbe xpub unter zwei Namen = Konto umbenannt und der alte Export
-    liegt noch dabei → Abbruch, der Bestand zählte sonst doppelt."""
-    if len(parsers.ledger_noxpub) > 1:
+    liegt noch dabei → Abbruch, der Bestand zählte sonst doppelt.
+
+    KYC und noKYC getrennt, KYC zuerst: ein noKYC-Export ohne xpub nahm sonst den Hinweis aus den
+    offiziellen Dokumenten, ein gleichnamiges noKYC-Konto verschob deren Nummern (Audit v1.7, r2a-5/6)."""
+    kyc_files = [txs_ for txs_, nk in parsers.ledger_noxpub if not nk]
+    for files, internal in ((kyc_files, False), ([txs_ for txs_, _ in parsers.ledger_noxpub], True)):
+        if len(files) < 2 or (internal and len(files) == len(kyc_files)):
+            continue
         parsers.warn_fmt(
             "Ledger: {n} Exporte ohne Spalte „Account xpub“ — gleichnamige Konten verschiedener Geräte lassen "
             "sich darin nicht unterscheiden und gelten als eine Wallet. Bitte mit einer aktuellen Ledger-Version "
-            "neu exportieren.", internal=any(nk for _, nk in parsers.ledger_noxpub), n=len(parsers.ledger_noxpub))
+            "neu exportieren.", internal=internal, n=len(files), txs=[t for f in files for t in f])
     keyed = [(t, parsers.ledger_keys[id(t)]) for t in txs if id(t) in parsers.ledger_keys]
     if not keyed:
         return
     names_of: dict[str, set[str]] = {}
-    keys_of: dict[str, set[str]] = {}
-    for _, (name, key) in keyed:
+    keys_of: dict[bool, dict[str, set[str]]] = {False: {}, True: {}}
+    for t, (name, key) in keyed:
         names_of.setdefault(key, set()).add(name)
-        keys_of.setdefault(name, set()).add(key)
+        keys_of[t.no_kyc].setdefault(name, set()).add(key)
     renamed = sorted(n for k, ns in names_of.items() if len(ns) > 1 for n in ns)
     if renamed:
         raise parsers.PrivateError(
@@ -313,16 +394,20 @@ def _number_ledger_accounts(txs) -> None:
             f"Vermutlich umbenannt — bitte nur den aktuellen Export verwenden, sonst zählt der Bestand doppelt. "
             f"Berechnung abgebrochen."
         )
-    taken = set(keys_of)
     final: dict[str, str] = {}
-    for name in sorted(keys_of):
-        for i, key in enumerate(sorted(keys_of[name]), 1):
-            label, n = name, i
-            while i > 1 and (label == name or label in taken):
-                label = f"{name} ({n})"
-                n += 1
-            taken.add(label)
-            final[key] = label
+    for nk in (False, True):
+        given = set(final.values())      # Namen der KYC-Konten
+        taken = given | set(keys_of[nk])
+        for name in sorted(keys_of[nk]):
+            # Derselbe xpub in beiden Klassen behält den KYC-Namen, die Klassenprüfung bricht dann ab
+            for i, key in enumerate(sorted(keys_of[nk][name] - set(final)), 1):
+                label, n = name, max(i, 2)
+                # Auch gegen eigene Konten, die schon „… (2)“ heißen (r3b-2)
+                while label in given or (label in taken if label != name else i > 1):
+                    label = f"{name} ({n})"
+                    n += 1
+                taken.add(label)
+                final[key] = label
     for t, (_, key) in keyed:
         t.source = t.wallet = f"ledger:{final[key]}"
 
@@ -367,22 +452,59 @@ def _check_same_wallet_twice(txs) -> None:
                     "Gesamtexport, umbenannte Datei)? Dann eine Datei entfernen, sonst zählt der Bestand doppelt. "
                     "Bei Sammelauszahlungen mit gleichen Beträgen an zwei eigene Wallets ist der Hinweis gegenstandslos.",
                     internal=nokyc[a], n=len(small), a=wallet_label(a), b=wallet_label(b),
+                    txs=[t for t in txs if t.source in (a, b)],
                 )
 
 
 def _check_wallet_identity(transactions) -> None:
     """Trezor hat keinen xpub in der Datei: zwei Dateien mit gleichem Namen (nach Abstreifen des
     Exportzeitpunkts) sind zwei Exporte desselben Kontos oder zwei Geräte → Hinweis (Audit v1.4)."""
-    for source, entries in sorted(parsers.wallet_files.items()):
-        files = sorted({f for f, _ in entries})
+    # Je Klasse zählen: eine leere noKYC-Datei gleichen Namens nahm den Hinweis sonst aus dem Steuerreport (r3a-8)
+    per_class: dict[tuple[str, bool], set[str]] = {}
+    for source, entries in parsers.wallet_files.items():
+        for f, nk in entries:
+            per_class.setdefault((source, nk), set()).add(f)
+    for (source, no_kyc), files in sorted(per_class.items()):
         if source.startswith("trezor:") and len(files) > 1:
             parsers.warn_fmt(
                 "Trezor: {n} Dateien ergeben dieselbe Wallet{wallet} (Name ohne Exportzeitpunkt). Gehören sie zu "
                 "verschiedenen Konten oder Geräten, die Dateien unterschiedlich benennen — sonst rechnet das Tool "
                 "sie als einen Bestand.",
-                internal=any(nk for _, nk in entries), n=len(files),
-                wallet=parsers.FileRef(f" „{wallet_name(source)}“", ""),
+                internal=no_kyc, n=len(files),
+                wallet=parsers.FileRef(f" „{wallet_name(source)}“", ""), txs=[t for t in transactions if t.source == source and t.no_kyc == no_kyc],
             )
+
+
+def _hides(path) -> bool:
+    """Ordner oder Dateiname sagt noKYC oder nennt eine noKYC-Plattform → Meldung nur intern (r2a-9, r3a-4)."""
+    return any(parsers.is_nokyc_account(part) for part in Path(path).parts)
+
+
+def _hint_nokyc_notes(transactions) -> None:
+    """Notiz, Label oder Wallet-Name nennt noKYC oder eine noKYC-Plattform, die Wallet zählt aber als KYC: nur intern
+    melden, nicht umstufen (r3a-3, r4a-3). manual_*.csv melden ihre Parser selbst."""
+    found: dict[str, int] = {}
+    named: set[str] = set()
+    for t in transactions:
+        if t.no_kyc or t.source == "manual":
+            continue
+        if parsers.is_nokyc_account(t.note or ""):
+            found[t.source] = found.get(t.source, 0) + 1
+        # „noKYC“ im Dateinamen ist hier schon entschieden (CLI bricht ab, die Oberfläche fragt)
+        if own_wallet(t.source) and parsers.is_nokyc_account(wallet_name(t.source)) and not parsers.is_nokyc_name(wallet_name(t.source)):
+            named.add(t.source)
+    for source in sorted(named):
+        parsers.warn_fmt(
+            "{source}: Der Name nennt eine noKYC-Plattform, die Wallet zählt aber als KYC und steht im Steuerreport. "
+            "Falls das nicht stimmt, die Datei als noKYC laden.",
+            internal=True, source=wallet_label(source),
+        )
+    for source, n in sorted(found.items()):
+        parsers.warn_fmt(
+            "{source}: {n} Vorgang/Vorgänge nennen in der Notiz noKYC oder eine noKYC-Plattform, die Quelle zählt aber als KYC und steht im "
+            "Steuerreport. Falls das nicht stimmt, die Datei als noKYC laden.",
+            internal=True, source=wallet_label(source), n=n,
+        )
 
 
 def load_all_transactions(data_dir: Path):
@@ -496,14 +618,21 @@ def load_all_transactions(data_dir: Path):
     # Erkennung am Inhalt; Dateiname nur für die Zuordnung (und „nokyc" im Namen →
     # alles intern). Format noch nicht an echten Exporten bestätigt — der Parser
     # warnt sichtbar je Datei.
+    sammel_txs: list = []
     sammel_files = [p for pat in ("cointracking*.csv", "blockpit*.csv", "sammelimport*.csv")
                     for p in _find(broker_dir, pat)]
     if sammel_files:
-        sammel_txs = _dedup_files(
-            [(sf.name, _parse_file("Sammelimport", sammelimport, sf, internal="nokyc" in sf.name.lower()))
-             for sf in sammel_files], "Sammelimport")
+        per_file = [(sf.name, _parse_file("Sammelimport", sammelimport, sf, internal=parsers.is_nokyc_name(sf.name)))
+                    for sf in sammel_files]
+        _check_renamed_accounts(per_file)
+        sammel_txs = _dedup_files(per_file, "Sammelimport")
         transactions.extend(sammel_txs)
         print(f"  Sammelimport (CoinTracking/Blockpit): {len(sammel_txs)} Transaktionen ({len(sammel_files)} Dateien)")
+        # Die Klasse hängt am Kontonamen: sichtbar machen, was wohin zählt (Audit v1.7, r2a-1)
+        for nk, art in ((False, "KYC"), (True, "noKYC")):
+            konten = sorted({t.source for t in sammel_txs if t.no_kyc == nk})
+            if konten:
+                print(f"    Konten als {art}: {', '.join(konten)}")
         _warn_double_loaded_wallets(sammel_txs, transactions)
 
     # Manuelle Käufe (noKYC: Robosats, P2P, Bargeld etc.)
@@ -545,6 +674,8 @@ def load_all_transactions(data_dir: Path):
             f"sonst lassen sich die Bestände nicht sicher trennen. Berechnung abgebrochen."
         )
 
+    _check_both_classes(transactions, {t.source for t in sammel_txs})
+
     # Spalte wallet in manual_*.csv gegen die eingelesenen Wallets auflösen
     _resolve_manual_wallets(transactions)
 
@@ -563,7 +694,7 @@ def load_all_transactions(data_dir: Path):
                 "{file}: keinem Parser zugeordnet — NICHT geladen. Im Hauptordner werden nur "
                 "manual_buys.csv, manual_sales.csv und transfer_zuordnung.csv gelesen; Broker-Exporte "
                 "gehören nach Broker/, BitBox-Exporte nach bitbox/.",
-                file=parsers.FileRef(p.name, "Eine Datei im Hauptordner"), internal=False,
+                file=parsers.FileRef(p.name, "Eine Datei im Hauptordner"), internal=_hides(p.name),
             )
 
     # Nicht zugeordnete CSVs im Broker-Ordner melden — CLI-Pendant zum GUI-Prinzip
@@ -590,13 +721,15 @@ def load_all_transactions(data_dir: Path):
             if any(part.startswith(".") for part in rel.parts):
                 continue
             # Dateiname unterhalb von nokyc/ nennt ein noKYC-Wallet → nur intern
-            in_nokyc = nokyc_dir is not None and nokyc_dir in p.parents
-            parsers.warn_fmt(
-                "{file}: NICHT geladen — keine BitBox-CSV am erwarteten Ort. "
+            in_nokyc = _hides(rel)      # auch bitbox/no-kyc/
+            # Offizielle Fassung ohne Ordnerliste: „nokyc“ hat dort nichts zu suchen (Audit v1.7, a-5)
+            parsers.warn_both(
+                f"{parsers.cell(f'bitbox/{rel}')}: NICHT geladen — keine BitBox-CSV am erwarteten Ort. "
                 "Erwartet werden CSV-Dateien direkt in bitbox/ bzw. bitbox/nokyc/. "
                 "Bitte prüfen, ob hier ein Wallet-Export fehlt.",
+                "Eine Datei im Ordner bitbox/: NICHT geladen — keine BitBox-CSV am erwarteten Ort. "
+                "Bitte prüfen, ob hier ein Wallet-Export fehlt.",
                 internal=in_nokyc,
-                file=parsers.FileRef(f"bitbox/{rel}", "Eine Datei im Ordner bitbox/"),
             )
 
     if wallets_dir.exists():
@@ -606,29 +739,39 @@ def load_all_transactions(data_dir: Path):
             rel = p.relative_to(wallets_dir)
             if any(part.startswith(".") for part in rel.parts):
                 continue
-            parsers.warn_fmt(
-                "{file}: NICHT geladen — keine Wallet-CSV am erwarteten Ort. "
+            parsers.warn_both(
+                f"{parsers.cell(f'wallets/{rel}')}: NICHT geladen — keine Wallet-CSV am erwarteten Ort. "
                 "Erwartet werden CSV-Dateien direkt in wallets/ bzw. wallets/nokyc/. "
                 "Bitte prüfen, ob hier ein Wallet-Export fehlt.",
-                internal=wallets_nokyc is not None and wallets_nokyc in p.parents,
-                file=parsers.FileRef(f"wallets/{rel}", "Eine Datei im Ordner wallets/"),
+                "Eine Datei im Ordner wallets/: NICHT geladen — keine Wallet-CSV am erwarteten Ort. "
+                "Bitte prüfen, ob hier ein Wallet-Export fehlt.",
+                internal=_hides(rel),
             )
 
-    for p in _find(broker_dir, "*.csv"):
-        if p.name not in consumed:
+    # Auch Unterordner: Broker/2024/strike_1.csv verschwand ohne ein Wort (r2a-9)
+    nested = sorted((p for p in broker_dir.rglob("*") if p.is_file() and p.suffix.lower() == ".csv" and p.parent != broker_dir
+                     and not any(part.startswith(".") for part in p.relative_to(broker_dir).parts)), key=str)
+    for p in _find(broker_dir, "*.csv") + nested:
+        if p.parent != broker_dir or p.name not in consumed:
+            rel = p.relative_to(broker_dir)
             # Der Dateiname kann eine noKYC-Plattform benennen (robosats-export.csv)
-            # → im Finanzamt-Kanal redigiert. Die Liste der erwarteten Namen ist
-            # unser eigener Textbaustein und bleibt vollständig stehen.
-            parsers.warn_fmt(
-                "{file}: keinem Parser zugeordnet — NICHT geladen. "
-                "Erwartete Namen: 21bitcoin*.csv, Bison-CSV-Gesamt.csv, "
+            # → im Finanzamt-Kanal redigiert, auch die Liste der erwarteten Namen („bisq“).
+            parsers.warn_both(
+                f"{parsers.cell(f'Broker/{rel}')}: keinem Parser zugeordnet — NICHT geladen. "
+                "Gelesen werden nur Dateien direkt in Broker/ mit diesen Namen: 21bitcoin*.csv, Bison-CSV-Gesamt.csv, "
                 "Swissquote_CSV-Gesamt.csv, strike_*.csv, Pocket*.csv, bisq*.csv, "
                 "cointracking*.csv, blockpit*.csv (Sammelimport).",
-                file=parsers.FileRef(f"Broker/{p.name}", "Eine Datei im Ordner Broker/"), internal=False,
+                "Eine Datei im Ordner Broker/: keinem Parser zugeordnet — NICHT geladen. "
+                "Bitte Ort und Dateinamen prüfen.",
+                internal=_hides(rel),
             )
 
+    _hint_nokyc_notes(transactions)
     _resolve_dst(transactions)      # nach allen Quellen: die Gegenseite kann ein Broker sein
     return sorted(transactions, key=lambda t: t.date)
+
+
+KYC_BROKER_FILES = ("21bitcoin*.csv", "strike_*.csv", "Pocket*.csv")   # Bison und Swissquote haben feste Namen
 
 
 def main():
@@ -650,6 +793,25 @@ def main():
     print("Lade Transaktionen...")
     transactions = load_all_transactions(data_dir)
     print(f"  → {len(transactions)} Transaktionen gesamt\n")
+    # Nur fürs Log bestimmte Hinweise stehen in keinem Report, die GUI zeigt sie im Log.
+    for w in parsers.parser_warnings:
+        if w.log_only:
+            print(f"  ⚠ {w.full}")
+    for name in ("bitbox", "wallets"):
+        folder = _find_dir(data_dir, name)
+        for p in _find(folder, "*.csv") if folder else []:
+            # Ort und Name widersprechen sich: nicht raten, sonst stünde die Wallet im Finanzamt-Report (r2a-3).
+            # Nur in der CLI, in der Oberfläche wählt der Nutzer die Einstufung selbst.
+            if parsers.is_nokyc_name(p.name) and not p.name.startswith("."):
+                raise parsers.PrivateError(
+                    f"{name}/{p.name}: Der Name sagt noKYC, im Ordner {name}/ zählt die Datei aber als KYC und stünde im "
+                    f"Steuerreport. Bitte nach {name}/nokyc/ verschieben oder umbenennen. Berechnung abgebrochen.")
+    # Dasselbe bei Börsen, deren Exporte immer als KYC zählen (r3a-1)
+    for p in [p for pat in KYC_BROKER_FILES for p in _find(data_dir / "Broker", pat)]:
+        if parsers.is_nokyc_name(p.name):
+            raise parsers.PrivateError(
+                f"Broker/{p.name}: Der Name sagt noKYC, Exporte dieses Anbieters zählen aber als KYC und stünden im "
+                f"Steuerreport. noKYC-Käufe gehören in manual_buys.csv, sonst bitte die Datei umbenennen. Berechnung abgebrochen.")
 
     engine = run_engine(transactions)
 
@@ -661,7 +823,8 @@ def main():
             # Kein Report → die Warnungen stünden nirgends (Audit v1.4, Robustheit B7)
             print("Keine steuerlich relevanten Vorgänge — kein Report erzeugt.")
             for w in parsers.parser_warnings:
-                print(f"  ⚠ {w.full}")
+                if not w.log_only:
+                    print(f"  ⚠ {w.full}")
         official_years = set(report_years(transactions, official=True))
         for year in years:
             _generate_report(transactions, engine, year, args.csv, args.nachweis, reports_dir,
@@ -725,7 +888,7 @@ def _generate_report(transactions, engine, year, save_csv, nachweis, reports_dir
     def _is_internal(w) -> bool:
         return getattr(w, "internal", True)
 
-    internal_warnings = [w for w in all_warnings if _is_internal(w)]
+    internal_warnings = [w for w in all_warnings if _is_internal(w) and not getattr(w, "log_only", False)]
     official_warnings = [w for w in all_warnings if not _is_internal(w)]
     # KEIN Zähl-Hinweis mehr im offiziellen Kanal: jeder Erzeuger einer internen
     # Warnung setzt noKYC-Daten voraus, die Zeile war also ein Ein-Weg-Indikator.
@@ -806,7 +969,12 @@ def _generate_report(transactions, engine, year, save_csv, nachweis, reports_dir
 if __name__ == "__main__":
     try:
         main()
-    except ValueError as e:
-        # Gewollte Abbrüche (Format, KYC/noKYC-Sperre …) als Meldung, nicht als Traceback (Audit v1.4, R2-N3)
+    except RecursionError:      # Unterklasse von RuntimeError, aber ein Programmfehler
+        raise
+    except (ValueError, RuntimeError) as e:
+        # Gewollte Abbrüche (Format, KYC/noKYC-Sperre, fehlender Wechselkurs …) als Meldung, nicht als Traceback (Audit v1.4, R2-N3)
         print(f"\nFEHLER: {e}", file=sys.stderr)
+        sys.exit(2)
+    except MemoryError:
+        print("\nFEHLER: Der Arbeitsspeicher reicht für diese Dateien nicht. Berechnung abgebrochen.", file=sys.stderr)
         sys.exit(2)

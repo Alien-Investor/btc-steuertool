@@ -41,6 +41,8 @@ _table: dict[str, dict[date, Decimal]] | None = None
 # Wurde in diesem Lauf ein Tabellenkurs / ein manueller Kurs verwendet? (für die Quellenangabe im Nachweis)
 used_table = False
 used_override = False
+# Kursquellen seit dem letzten take_used() — die Parser schreiben sie an den Vorgang (Transaction.fx)
+_kinds: set[str] = set()
 # Gleiche Regel wie die GUI (web/index.html): Schlüssel "JJJJ-MM-TT:WÄHRUNG", Wert endlich und 0 < v < 100000.
 _KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}:[A-Z]{3}$")
 _MAX_RATE = Decimal("100000")
@@ -55,12 +57,26 @@ def init(data_dir: Path) -> None:
     used_override = False
 
 
+def take_used() -> frozenset:
+    """Kursquellen ("ezb", "manuell") aller Umrechnungen seit dem letzten Aufruf.
+    Aufruf vor einer Zeile verwirft Reste übersprungener Zeilen, danach liefert er
+    genau die Quellen dieses Vorgangs."""
+    kinds = frozenset(_kinds)
+    _kinds.clear()
+    return kinds
+
+
 def _load_cache() -> None:
     """Manuelle Kurse laden — ungültige Einträge brechen ab, statt still Steuerzahlen zu verfälschen
     (ein Kurs 0 machte aus einem USD-Verkauf 0 EUR Erlös; Audit run-1)."""
     global _cache
     if CACHE_FILE.exists():
-        raw = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+        try:
+            raw = json.loads(CACHE_FILE.read_text(encoding="utf-8-sig"))      # mit oder ohne BOM (r2c-10)
+        except OSError as e:
+            raise RuntimeError(f"{CACHE_FILE.name}: nicht lesbar ({type(e).__name__}).") from None
+        except (ValueError, RecursionError):      # auch UnicodeDecodeError; sonst nennt die Meldung die Broker-Datei (Audit v1.7, c-8)
+            raise RuntimeError(f"{CACHE_FILE.name}: kein gültiges JSON (leer oder beschädigt).") from None
         if not isinstance(raw, dict):
             raise RuntimeError(f"{CACHE_FILE.name}: erwartet ein JSON-Objekt {{\"JJJJ-MM-TT:WÄHRUNG\": Kurs}}.")
         cache: dict[str, Decimal] = {}
@@ -122,6 +138,7 @@ def eur_rate_for_date(d: date, from_currency: str) -> Decimal:
     cache_key = f"{d.isoformat()}:{from_currency}"
     if cache_key in _cache:
         used_override = True
+        _kinds.add("manuell")
         return _cache[cache_key]
 
     hint = (f"Kurs bitte selbst nachschlagen und in fx_cache.json im Datenverzeichnis "
@@ -134,10 +151,12 @@ def eur_rate_for_date(d: date, from_currency: str) -> Decimal:
     if d > last:
         raise RuntimeError(f"Wechselkurs {from_currency} am {d.isoformat()} fehlt: die "
                            f"mitgelieferten EZB-Kurse reichen bis {last.isoformat()}. "
-                           f"Neuere Tool-Version verwenden oder: {hint}")
+                           f"Neuere Tool-Version verwenden, den Export auf die Zeit davor begrenzen (für ein "
+                           f"abgelaufenes Steuerjahr reicht er bis zum 31.12.) oder: {hint}")
     if d < first:
         raise RuntimeError(f"Wechselkurs {from_currency} am {d.isoformat()} fehlt: die "
                            f"mitgelieferten EZB-Kurse beginnen am {first.isoformat()}. {hint}")
     day = max(k for k in series if k <= d) if d not in series else d
     used_table = True
+    _kinds.add("ezb")
     return _to_eur(series[day])

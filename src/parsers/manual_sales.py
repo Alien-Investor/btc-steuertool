@@ -11,9 +11,10 @@ Format (UTF-8, Komma-getrennt, Spalte no_kyc optional):
 - btc_amount: BTC verkauft (positiv)
 - eur_amount: EUR erhalten (netto, ohne zusätzliche Gebühren)
 - note: Freitext
-- no_kyc: "ja"/"1"/"true" → Verkauf konsumiert den noKYC-FiFo-Pool und
+- no_kyc: "ja" → Verkauf konsumiert den noKYC-FiFo-Pool und
   erscheint NUR im internen Report, nicht in den Finanzamt-Dokumenten.
-  Leer oder fehlend → normaler KYC-Verkauf.
+  Leer, fehlend oder "nein" → normaler KYC-Verkauf. Sagt die Notiz noKYC, muss die Spalte
+  gefüllt sein, anderes als ja/nein bricht ab (Audit v1.7, r3a-1).
 - wallet (optional): eigene Wallet, aus der verkauft wurde — Dateiname des
   BitBox-Exports ohne .csv (z.B. wallet1). Leer → ergibt sich aus dem
   passenden Abgang der Wallet; ohne Abgang wird aus Beständen ohne bekannten
@@ -25,7 +26,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..models import Transaction, TxType, ANY_WALLET
-from . import validate_header, read_rows, amount, LINE_KEY
+from . import validate_header, read_rows, amount, parse_flag, is_nokyc_name, is_nokyc_account, warn_fmt, LINE_KEY
 
 LABEL = "manual_sales.csv"
 _KNOWN_COLUMNS = {"date", "btc_amount", "eur_amount", "note", "no_kyc", "wallet"}
@@ -45,6 +46,11 @@ def parse(filepath: Path) -> list[Transaction]:
         tx = _parse_row(row, row[LINE_KEY])
         if tx is not None:
             transactions.append(tx)
+            if parse_flag(row, "no_kyc", label=LABEL) is None and is_nokyc_account(row.get("note", "")):
+                # KYC-Bestand darf dort verkauft werden: melden, nicht abbrechen (Audit v1.7, r4a-3)
+                warn_fmt("manual_sales.csv Zeile {line}: Die Notiz nennt eine noKYC-Plattform, die Spalte no_kyc ist leer. Der "
+                         "Verkauf zählt als KYC und steht im Steuerreport. Falls das nicht stimmt, no_kyc auf „ja“ setzen.",
+                         internal=True, line=row[LINE_KEY])
     return transactions
 
 
@@ -73,7 +79,12 @@ def _parse_row(row: dict, line: int) -> Transaction | None:
 
     note = row.get("note", "") or "Manueller Verkauf"
     eur_price_per_btc = eur_amount / btc_amount if btc_amount else Decimal("0")
-    no_kyc = row.get("no_kyc", "").lower() in ("ja", "1", "true", "yes", "x")
+    no_kyc = parse_flag(row, "no_kyc", label=LABEL)
+    if no_kyc is None and is_nokyc_name(note):
+        raise ValueError(
+            f"manual_sales.csv Zeile {line}: Die Notiz sagt noKYC, die Spalte no_kyc ist aber leer oder fehlt, der Verkauf "
+            f"stünde im Steuerreport. Bitte in der Spalte no_kyc (Kopfzeile) „ja“ (aus dem noKYC-Bestand) oder „nein“ eintragen."
+        )
 
     return Transaction(
         date=date,
@@ -85,7 +96,7 @@ def _parse_row(row: dict, line: int) -> Transaction | None:
         source="manual",
         tx_id=f"manual-{date_str}-{btc_str}",
         note=note,
-        no_kyc=no_kyc,
+        no_kyc=bool(no_kyc),
         # Verkauf aus einer eigenen Wallet: welche, ergibt sich aus dem passenden
         # Abgang (transfer_matching); ohne Gegenstück walletübergreifend.
         # Spalte wallet (optional): eigene Wallet, aus der verkauft wurde —

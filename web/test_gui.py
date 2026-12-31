@@ -175,7 +175,9 @@ with sync_playwright() as p:
                     "2023-06-01 10:00:00,Konsolidierung,-0.00001000,0.00999000,0.00001000,c0c0000000000000000000000000000000000000000000000000000000000002\n").encode()
     upload = {"21bitcoin-gesamt.csv": (EXAMPLES / "Broker/21bitcoin-gesamt.csv").read_bytes(),
               "cold.csv": sparrow_cold, "tresor.csv": (fx / "trezor.csv").read_bytes(),
-              "ledger_nokyc.csv": (fx / "ledger.csv").read_bytes()}
+              # Eigene TX-IDs: die Vorlagen teilen sie, noKYC und KYC wären dann dieselbe Wallet (Audit v1.7, r4a-1)
+              "ledger_nokyc.csv": (fx / "ledger.csv").read_bytes().replace(b"3e23e8", b"4e23e8")
+                  .replace(b"CA9781", b"DA9781").replace(b"2e7d2c", b"3e7d2c")}
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         (d / "Broker").mkdir(); (d / "wallets" / "nokyc").mkdir(parents=True)

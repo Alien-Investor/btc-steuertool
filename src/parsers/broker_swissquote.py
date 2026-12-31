@@ -12,7 +12,7 @@ from pathlib import Path
 from collections import defaultdict
 
 from ..models import Transaction, TxType, TZ_DE, de_date
-from ..fx_rates import eur_rate_for_date
+from ..fx_rates import eur_rate_for_date, take_used
 from . import FileRef, warn, warn_fmt, read_rows, amount, LINE_KEY
 
 LABEL = "Swissquote"
@@ -140,6 +140,7 @@ def _merge_buy_rows(order_id: str, rows: list[dict], filename: str = "Swissquote
         total_fee += fee
 
     # EUR-Umrechnung falls nötig
+    take_used()
     if currency == "EUR":
         total_cost_eur = total_cost
         total_fee_eur = total_fee
@@ -160,6 +161,7 @@ def _merge_buy_rows(order_id: str, rows: list[dict], filename: str = "Swissquote
         source="swissquote",
         tx_id=f"swissquote-{order_id}",
         note=f"Swissquote Kauf (Order {order_id}){f' [Original: {currency}]' if currency != 'EUR' else ''}",
+        fx=take_used(),
     )
 
 

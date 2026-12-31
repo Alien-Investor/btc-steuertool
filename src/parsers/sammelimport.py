@@ -50,7 +50,7 @@ Abbildung auf das Transaktionsmodell (nur BTC; Zeilen ohne BTC-Bezug werden übe
   Lost/Stolen/Margin … (BTC)      Warnung, nicht verarbeitet (Bestand bleibt rechnerisch bestehen)
 
 noKYC: Konten, deren Name eine noKYC-Plattform nennt (Bisq, RoboSats, Hodl Hodl, Peach,
-AgoraDesk), oder eine Datei mit „nokyc" im Namen → no_kyc=True (nur interner Report).
+AgoraDesk), oder eine Datei mit „nokyc" im Namen (auch „no-kyc", „no kyc") → no_kyc=True (nur interner Report).
 Der Kontoname erscheint als „Quelle" in den Reports — in CoinTracking/Blockpit vergebene
 Namen also neutral halten.
 """
@@ -60,15 +60,16 @@ from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
-from ..models import Transaction, TxType, TZ_DE, de_date
-from ..fx_rates import eur_rate_for_date
+from ..models import Transaction, TxType, TZ_DE, de_date, ANY_WALLET, EXTERN_WALLET
+from ..fx_rates import eur_rate_for_date, take_used
 from . import (warn_both, warn_fmt, FileRef, read_rows, parse_amount, parse_iso_datetime, LINE_KEY,
-               _sanitize, aggregate_sources)
+               _sanitize, aggregate_sources, is_nokyc_name, is_nokyc_account, parser_warnings, NO_TX_TEXT)
 
 LABEL = "Sammelimport"
 FIAT = ("EUR", "USD", "CHF")                      # umrechenbar (EZB-Tabelle)
 OTHER_FIAT = ("GBP", "JPY", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "NZD", "SGD", "HKD")
-NOKYC_NAMES = ("bisq", "robosats", "hodlhodl", "hodl hodl", "peach", "agoradesk", "lnp2pbot")
+RESERVED = ("manual", EXTERN_WALLET, ANY_WALLET)   # Namen mit eigener Bedeutung in der Engine (r3a-7)
+_TEXT_COLUMNS = ("group", "comment", "label", "note")
 
 # Formate: Name → (Pflichtspalten, Herkunftstext für den Nachweis)
 FORMATS = {
@@ -118,19 +119,29 @@ def parse(filepath: Path) -> list[Transaction]:
             f"{LABEL} {filename}: Kopfzeile ist weder ein CoinTracking- noch ein Blockpit-Export. "
             f"Gelesen: {', '.join(header[:16])}"
         )
-    file_nokyc = "nokyc" in filename.lower()
+    file_nokyc = is_nokyc_name(filename)
     origin = FORMATS[fmt][1]
 
     transactions: list[Transaction] = []
-    skipped_no_btc = 0
+    # Alles, was offizielle Hinweise zählen, je Klasse: noKYC-Zeilen derselben Datei ändern dort nichts (r3a-5)
+    n_rows = {False: 0, True: 0}
+    warned = {nk: _open_warnings(nk) for nk in n_rows}
+    said_nokyc: list[int] = []
     for row in rows:
-        rec = _normalize(row, fmt, filename)
+        take_used()
+        names = _names(row, fmt)
+        no_kyc = file_nokyc or any(is_nokyc_account(n) for n in names)
+        n_rows[no_kyc] += 1
+        rec = _normalize(row, fmt, filename, names)
         if rec is None:
-            skipped_no_btc += 1
             continue
-        rec["no_kyc"] = file_nokyc or any(n in rec["account"].lower() for n in NOKYC_NAMES)
+        rec["no_kyc"] = no_kyc
+        if not no_kyc and any(is_nokyc_account(v) for c, v in row.items()
+                              if isinstance(v, str) and any(t in str(c).lower() for t in _TEXT_COLUMNS)):
+            said_nokyc.append(row[LINE_KEY])      # auch ohne Buchung: die Warnung dazu steht im Steuerreport (r4a-7)
         tx = _to_transaction(rec, filename)
         if tx is not None:
+            tx.fx = take_used()
             if not tx.no_kyc:
                 aggregate_sources.setdefault(tx.source, origin)
             transactions.append(tx)
@@ -143,9 +154,27 @@ def parse(filepath: Path) -> list[Transaction]:
             "{file} ({origin}): Format aus der Dokumentation abgeleitet, noch nicht an einem echten Export "
             "bestätigt — Ergebnis bitte prüfen (Beträge, Gebühren, Zeitzone) und Abweichungen melden.",
             internal=all(t.no_kyc for t in transactions), file=FileRef(filename, "eine Sammelimport-Datei"),
-            origin=origin,
+            origin=origin, txs=[t for t in transactions if not t.no_kyc],
         )
+    if said_nokyc:
+        # Freitext: nur melden, nicht umstufen. Nie in ein offizielles Dokument (r3a-3)
+        warn_fmt(
+            "{file}: {n} Vorgang/Vorgänge nennen in Gruppe, Label oder Kommentar noKYC oder eine noKYC-Plattform, ihr Konto zählt "
+            "aber als KYC und steht im Steuerreport (Zeile {lines}). Falls das nicht stimmt: das Konto so umbenennen, "
+            "dass der Name noKYC sagt, und neu exportieren.",
+            internal=True, file=filename, n=len(said_nokyc),
+            lines=", ".join(map(str, said_nokyc[:8])) + (" …" if len(said_nokyc) > 8 else ""),
+        )
+    for nk, n in n_rows.items():
+        # Nebenbei ein noKYC-Konto ohne Bitcoin: kein Hinweis, die Datei ist ja richtig (r4b-7). Umgekehrt muss er
+        # erscheinen, sonst verriete sein Fehlen die noKYC-Zeilen.
+        if n and not any(t.no_kyc == nk for t in transactions) and not (nk and transactions) and _open_warnings(nk) == warned[nk]:
+            warn_fmt(NO_TX_TEXT, internal=nk, label=LABEL, n=n, file=FileRef(filename, "eine der eingelesenen Dateien"))
     return transactions
+
+
+def _open_warnings(no_kyc: bool) -> int:
+    return sum(1 for w in parser_warnings if w.internal == no_kyc and not w.log_only)
 
 
 # ───────────────────────── Normalisierung je Format ─────────────────────────
@@ -158,16 +187,35 @@ def _account(name: str, fallback: str) -> str:
     text = _sanitize(name or "").strip()
     if not text or text.lower() in ("no exchange", "-"):
         text = fallback
+    if text.lower() in RESERVED:
+        text = f"Konto {text}"
     from . import seen_names
     seen_names.add(text[:24].strip())    # für die Diagnose-Schwärzung, auch bei Abbruch (R5-B1)
     seen_names.add(_sanitize(name or "").strip())
     return text[:24].strip()
 
 
-def _normalize(row: dict, fmt: str, filename: str) -> dict | None:
+def _bp_names(row: dict, integration: str) -> tuple[str, str]:
+    """Blockpit nennt ein Konto zweimal: Source Name ist der interne Integrationsname („Kraken“, „Custom CSV“),
+    die andere Spalte der selbst vergebene. Der neutrale steht vorn und erscheint in den Reports, außer der
+    selbst vergebene weist das Konto als noKYC aus (r2a-2)."""
+    source, own = row.get("Source Name") or "", row.get(integration) or ""
+    return (own, source) if not source or is_nokyc_account(own) else (source, own)
+
+
+def _names(row: dict, fmt: str) -> tuple[str, ...]:
+    """Alle Namen des Kontos einer Zeile, der angezeigte zuerst."""
+    if fmt == "BP_NEW":
+        return _bp_names(row, "Integration Name")
+    if fmt == "BP_OLD":
+        return _bp_names(row, "Integration")
+    return (row.get("Exchange") or "",)
+
+
+def _normalize(row: dict, fmt: str, filename: str, names: tuple[str, ...]) -> dict | None:
     """Zeile → gemeinsames Schema. None, wenn weder Haupt- noch Gebührenseite BTC betrifft."""
     line = row[LINE_KEY]
-    eur_in = eur_out = None
+    eur_in = eur_out = lambda: None      # EUR-Wert erst bei Bedarf: sonst nennt der Nachweis die EZB umsonst (r2a-13)
     tx_id = ""
     comment = ""
     if fmt == "CT_IMPORT":
@@ -175,7 +223,7 @@ def _normalize(row: dict, fmt: str, filename: str) -> dict | None:
         in_asset, in_amt = row["Buy Currency"].upper(), _num(row, "Buy Amount", filename)
         out_asset, out_amt = row["Sell Currency"].upper(), _num(row, "Sell Amount", filename)
         fee_asset, fee_amt = row["Fee Currency"].upper(), _num(row, "Fee", filename)
-        account = _account(row.get("Exchange", ""), "CoinTracking")
+        account = _account(names[0], "CoinTracking")
         tx_id = row.get("Tx-ID (optional)", "") or row.get("Tx-ID", "")
         comment = row.get("Comment", "")
         date = _parse_ct_date(row["Date"], filename, line)
@@ -184,7 +232,7 @@ def _normalize(row: dict, fmt: str, filename: str) -> dict | None:
         in_asset, in_amt = row["Cur."].upper(), _num(row, "Buy", filename)
         out_asset, out_amt = row["Cur.#2"].upper(), _num(row, "Sell", filename)
         fee_asset, fee_amt = row["Cur.#3"].upper(), _num(row, "Fee", filename)
-        account = _account(row.get("Exchange", ""), "CoinTracking")
+        account = _account(names[0], "CoinTracking")
         comment = row.get("Comment", "")
         date = _parse_ct_date(row["Date"], filename, line)
     elif fmt == "CT_FULL":
@@ -192,10 +240,10 @@ def _normalize(row: dict, fmt: str, filename: str) -> dict | None:
         in_asset, in_amt = row["Cur."].upper(), _num(row, "Buy", filename)
         out_asset, out_amt = row["Cur.#2"].upper(), _num(row, "Sell", filename)
         fee_asset, fee_amt = "", Decimal("0")          # die Vollansicht führt keine Gebühr
-        account = _account(row.get("Exchange", ""), "CoinTracking")
+        account = _account(names[0], "CoinTracking")
         date = _parse_ct_date(row["Date"], filename, line)
-        eur_in = _value_eur(row, 1, date, filename)
-        eur_out = _value_eur(row, 2, date, filename)
+        eur_in = lambda: _value_eur(row, 1, date, filename)
+        eur_out = lambda: _value_eur(row, 2, date, filename)
     elif fmt == "BP_NEW":
         kind_raw = row["Label"]
         out_asset, out_amt = row["Outgoing Asset"].upper(), _num(row, "Outgoing Amount", filename)
@@ -203,7 +251,7 @@ def _normalize(row: dict, fmt: str, filename: str) -> dict | None:
         fee_asset = (row.get("Fee Asset") or row.get("Fee Asset (optional)") or "").upper()
         fee_col = "Fee Amount" if "Fee Amount" in row else "Fee Amount (optional)"
         fee_amt = _num(row, fee_col, filename) if fee_asset else Decimal("0")
-        account = _account(row.get("Source Name") or row.get("Integration Name", ""), "Blockpit")
+        account = _account(names[0], "Blockpit")
         tx_id = row.get("Trx. ID", "") or row.get("Trx. ID (optional)", "")
         comment = row.get("Comments", "") or row.get("Comment (optional)", "")
         date = _parse_bp_date(row["Date (UTC)"], filename, line)
@@ -212,9 +260,7 @@ def _normalize(row: dict, fmt: str, filename: str) -> dict | None:
         out_asset, out_amt = row["Outgoing Asset"].upper(), _num(row, "Outgoing Amount", filename)
         in_asset, in_amt = row["Incoming Asset"].upper(), _num(row, "Incoming Amount", filename)
         fee_asset, fee_amt = row["Fee Asset"].upper(), _num(row, "Fee Amount", filename)
-        # Source Name ist Blockpits interner Integrationsname („Kraken"), Integration der
-        # selbst vergebene („Kraken Depot") — der neutrale Name erscheint in den Reports
-        account = _account(row.get("Source Name") or row.get("Integration", ""), "Blockpit")
+        account = _account(names[0], "Blockpit")
         tx_id = row.get("Transaction ID", "")
         comment = row.get("Note", "")
         date = _parse_bp_date(row["Timestamp"], filename, line)
@@ -334,8 +380,9 @@ def _to_transaction(rec: dict, filename: str) -> Transaction | None:
     fee_btc = fq if (fa == "BTC" and fq > 0) else Decimal("0")
 
     def wrn(msg: str) -> None:
-        # Dateiname nur im internen Kanal (kann ein privates Label sein)
-        warn_both(f"{where}: {msg}", f"Sammelimport-Datei, Zeile {rec['line']}: {msg}", internal=no_kyc, year=year)
+        # Dateiname nur im internen Kanal (kann ein privates Label sein), ebenso die Zeilennummer: sie zählt
+        # die noKYC-Zeilen einer gemischten Datei mit (r2a-7). Das Datum steht in jeder Meldung.
+        warn_both(f"{where}: {msg}", f"Sammelimport-Datei: {msg}", internal=no_kyc, year=year)
 
     def tx_id(prefix: str) -> str:
         return rec["tx_id"] or f"{prefix}-{account}-{date.strftime('%Y%m%dT%H%M%S')}-{iq or oq}"
@@ -358,7 +405,7 @@ def _to_transaction(rec: dict, filename: str) -> Transaction | None:
             elif fee_btc > 0:
                 fee_eur = _r2(fee_btc * price)        # Anschaffungsnebenkosten (BMF Rn. 59) + Gebührenabgang (H8)
             elif fa and fq > 0:
-                wrn(f"Gebühr {fq} {fa} beim BTC-Kauf nicht verarbeitet (weder Fiat noch BTC).")
+                wrn(f"Gebühr {fq} {fa} beim BTC-Kauf am {tag} nicht verarbeitet (weder Fiat noch BTC).")
             return Transaction(type=TxType.BUY, btc_amount=iq, eur_amount=eur_amount, eur_price_per_btc=price,
                                fee_eur=fee_eur, fee_btc=fee_btc, tx_id=tx_id("buy"),
                                note=f"Kauf über {account}" + (f" [Original: {oa}]" if oa != "EUR" else ""), **base)
@@ -366,14 +413,14 @@ def _to_transaction(rec: dict, filename: str) -> Transaction | None:
             eur_amount = _to_eur(iq, ia, date)
             fee_eur = _to_eur(fq, fa, date) if (fa in FIAT and fq > 0) else Decimal("0")
             if fa and fq > 0 and fa not in FIAT and fa != "BTC":
-                wrn(f"Gebühr {fq} {fa} beim BTC-Verkauf nicht verarbeitet (weder Fiat noch BTC).")
+                wrn(f"Gebühr {fq} {fa} beim BTC-Verkauf am {tag} nicht verarbeitet (weder Fiat noch BTC).")
             return Transaction(type=TxType.SELL, btc_amount=oq, eur_amount=eur_amount,
                                eur_price_per_btc=eur_amount / oq, fee_eur=fee_eur, fee_btc=fee_btc,
                                tx_id=tx_id("sell"),
                                note=f"Verkauf über {account}" + (f" [Original: {ia}]" if ia != "EUR" else ""), **base)
         # BTC gegen andere Kryptowährung (auch Stablecoins) oder nicht umrechenbares Fiat
         other = oa if ia == "BTC" else ia
-        value = rec["eur_in"] if ia == "BTC" else rec["eur_out"]
+        value = (rec["eur_in"] if ia == "BTC" else rec["eur_out"])()
         if value is not None and value > 0 and (iq if ia == "BTC" else oq) > 0:
             if ia == "BTC":
                 return Transaction(type=TxType.BUY, btc_amount=iq, eur_amount=value, eur_price_per_btc=value / iq,
@@ -409,7 +456,7 @@ def _to_transaction(rec: dict, filename: str) -> Transaction | None:
             f"manual_buys.csv mit dessen Datum und Betrag erfassen.")
         return None
     if kind == "income" and ia == "BTC" and iq > 0:
-        value = rec["eur_in"]
+        value = rec["eur_in"]()
         if value is not None and value > 0:
             return Transaction(type=TxType.BUY, btc_amount=iq, eur_amount=value, eur_price_per_btc=value / iq,
                                fee_eur=Decimal("0"), fee_btc=fee_btc, tx_id=tx_id("in"),
@@ -420,7 +467,7 @@ def _to_transaction(rec: dict, filename: str) -> Transaction | None:
             f"ob der Zufluss selbst Einkünfte ist, bitte prüfen.")
         return None
     if kind == "spend" and oa == "BTC" and oq > 0:
-        value = rec["eur_out"]
+        value = rec["eur_out"]()
         if value is not None and value > 0:
             return Transaction(type=TxType.SELL, btc_amount=oq, eur_amount=value, eur_price_per_btc=value / oq,
                                fee_eur=Decimal("0"), fee_btc=fee_btc, tx_id=tx_id("sell"),

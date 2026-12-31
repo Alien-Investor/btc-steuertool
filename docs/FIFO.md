@@ -27,5 +27,11 @@ Vergleichslauf `mode="global"` an (alte Rechnung, nur für `wallet_abgleich_inte
 - **Ohne Gegenstück:** Abgang → Wallet „extern“ (Warnung, keine Veräußerung). Eingang → holt FiFo aus
   „extern“, Rest ohne Anschaffungsdaten (keine erfundenen Lots). Verkauf ohne Wallet und ohne Abgang →
   nur aus Beständen ohne bekannten Verwahrort (extern, nicht gelieferte Direktkäufe).
+- **Weg der Einheiten (`Lot.path`, Audit v1.7 b-1/b-2/a-2):** Jede Umbuchung bekommt beim Verbuchen eine laufende Nummer (`engine.move_no`), jedes
+  bewegte Lot hängt sie an seinen Weg, der Abgang übernimmt ihn (`DisposalMatch.lot_path`). `wallet_report.disposal_moves` liest den Weg nur ab
+  und nennt je Station die abgegebene Menge. Gespeichert als Kette (Weg davor, Nummer), damit Teil-Lots ihn teilen; lesen nur mit
+  `wallet_report.way` (r2c-1: flach kopiert 4,5 GB bei 2.000 Umbuchungen). Nie wieder über Zeitstempel zuordnen: `manual_*`-Zeilen tragen 12:00 UTC.
+- **Kursquelle (`Transaction.fx`, `Lot.fx`, a-1):** wandert mit Vorgang und Lot. Der Nachweis nennt EZB oder manuellen Kurs nur, wenn ein ausgewiesener
+  Vorgang ihn trägt, nie aus einem laufweiten Merker (den setzen auch noKYC-Zeilen).
 - **Datumslose manual-Zeilen** (12:00 UTC): verbundener Verkauf frühestens beim Abgang, Kauf zur früheren
   Lieferung — nur innerhalb des Kalendertags.

@@ -4,16 +4,24 @@ Das CLI und die Web-Version haben keine eigenen Versionen; sie laufen immer auf 
 Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die denselben Rechenkern enthalten.
 
 ## v1.7 — in Arbeit
+- **Kurstabellen bis 31.12.2026:** BTC/EUR-Tagesschlusskurse (Bitstamp) für in BTC bezahlte Gebühren und EZB-Referenzkurse für USD und
+  CHF, beide vorher bis 06.11.2026. Damit decken sie das ganze Steuerjahr 2026 ab. In BTC bezahlte Gebühren vom 07.11. bis 31.12.2026
+  werden jetzt bewertet statt als „nicht ermittelt“ gemeldet. Käufe und Verkäufe in USD oder CHF aus dieser Zeit (z. B. Swissquote,
+  Pocket) werden jetzt umgerechnet; vorher brach die Berechnung dort mit einem Hinweis ab.
 - **Schlankerer Steuernachweis:** Der Nachweis enthält nur noch, was das Steuerjahr betrifft: alle Veräußerungen (auch
   steuerfreie), Gebühren in Bitcoin, Schenkungen und die Umbuchungen, über die die dabei abgegebenen Bitcoin in die abgebende
-  Wallet kamen, jetzt auch aus Vorjahren. Die Liste der Käufe des Jahres, Umbuchungen ohne Bezug zu einem Abgang und die Zähler
-  aller Vorgänge sind entfallen; vollständig stehen sie weiter im Steuerreport, für den Fall, dass das Finanzamt Unterlagen
-  anfordert. Unter „Datenquellen“ nennt der Nachweis nur noch die Quellen der ausgewiesenen Vorgänge. Vorher
+  Wallet kamen, jetzt auch aus Vorjahren und mit der abgegebenen Menge statt des ganzen Übertrags. Die Liste der Käufe des Jahres, Umbuchungen ohne Bezug zu einem Abgang und die Zähler
+  aller Vorgänge sind entfallen. KYC-Käufe, Umbuchungen und Bestände stehen weiter im Steuerreport, für den Fall, dass das
+  Finanzamt Unterlagen anfordert. Unter „Datenquellen“ nennt der Nachweis nur noch die Quellen der ausgewiesenen Vorgänge. Vorher
   standen dort alle eingelesenen Konten aller Jahre, im Nachweis 2022 also auch ein Konto, das erst 2024 dazukam.
-- **Freigrenze mit noKYC-Gewinnen:** Die interne Datei „noKYC intern“ rechnet jetzt den steuerpflichtigen Gewinn aus KYC und
-  noKYC zusammen, prüft ihn gegen die Freigrenze und sagt, ob und was in die Anlage SO gehört. Vorher prüften nur Steuerreport
-  und Steuernachweis die Freigrenze, und zwar ohne noKYC-Gewinne: Wer erst mit beiden zusammen die Freigrenze erreichte, las dort
-  „nicht erreicht“. Die offiziellen Dokumente bleiben ohne noKYC-Angaben. Dazu eine Summenzeile für die noKYC-Verkäufe.
+- **Anlage SO 2026, Zeile 49:** Das Formular fragt ab dem Steuerjahr 2026 auch nach den Veräußerungspreisen von Kryptowerten, die beim
+  Verkauf länger als ein Jahr gehalten waren. Im Vordruck steht dazu „Nur bei Eintragungen in den Zeilen 44 bis 48“, die ELSTER-Hilfe
+  bittet ohne diese Bedingung darum. Steuerreport und Steuernachweis nennen die Summe jetzt für die KYC-Bitcoin, „noKYC intern“ für KYC
+  und noKYC zusammen. Andere Kryptowerte kennt die App nicht, sie kommen hinzu.
+- **Freigrenze mit noKYC-Gewinnen:** Gab es im Jahr noKYC-Verkäufe oder noKYC-Gebühren in Bitcoin, rechnet die interne Datei
+  „noKYC intern“ jetzt den steuerpflichtigen Gewinn aus KYC und noKYC zusammen, prüft ihn gegen die Freigrenze und sagt, ob der
+  Gewinn in die Anlage SO gehört. Der Steuerreport prüft die Freigrenze weiterhin nur für KYC-Vorgänge und kann deshalb „nicht
+  erreicht“ zeigen, obwohl beide zusammen darüber liegen. Dann zählt die Rechnung in „noKYC intern“. Dazu eine Summenzeile für die noKYC-Verkäufe.
 - **„noKYC intern“ ehrlicher beschriftet:** „nicht ungefragt weitergeben“ statt „nicht an Steuerberater oder Finanzamt“, denn
   die Gewinne daraus gehören in die Erklärung. In einem Jahr nur mit noKYC-Vorgängen verweist der Kopf nicht mehr auf einen
   Steuerreport und Steuernachweis, die es für dieses Jahr nicht gibt.
@@ -36,14 +44,45 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   verwendeten Programmbibliotheken in den Signaturbereich der App, verschlüsselt, sodass nur Google sie lesen kann. Sie enthielt
   keine Nutzerdaten und wurde von der App nicht gesendet. Ab dieser Version ist sie abgeschaltet.
 - **CoinTracking/Blockpit mit „nokyc“ im Dateinamen** stuft die App jetzt als noKYC ein, wie bei den Wallet-Exporten und im CLI.
-  Vorher galt die Datei als KYC: Wer das Auswahlfeld nicht umstellte, bekam diese Vorgänge in den Steuerreport und, bei einem Abgang
-  im Jahr, in den Steuernachweis. Konten mit Namen wie Bisq oder RoboSats erkannte die App schon vorher.
+  Vorher galt die Datei als KYC: Wer das Auswahlfeld nicht umstellte, bekam diese Vorgänge in den Steuerreport und in den
+  Steuernachweis, dort auch in Jahren ohne Abgang. In den Apps und im Web zählen bei Wallet-Exporten und Sammeldateien jetzt auch
+  Schreibweisen wie „no-kyc“, „ohne KYC“ oder „KYC-frei“ und der Name des ZIP. Im CLI gelten diese Schreibweisen für Sammeldateien.
+  Wallet-Exporte trennt dort weiter der Ordner (`wallets/nokyc/`, `bitbox/nokyc/`), und das CLI bricht jetzt ab, wenn eine Datei mit
+  „nokyc“ im Namen im KYC-Ordner liegt.
+- **noKYC-Konten in CoinTracking- und Blockpit-Dateien:** Ein Konto, dessen Name „noKYC“ oder „ohne KYC“ enthält oder eine Plattform
+  anders schreibt („Robo Sats“, „Hodl-Hodl“), zählt jetzt als noKYC. Vorher stand es mit Namen und Beträgen im Steuerreport und im
+  Steuernachweis, dort auch in Jahren ohne Abgang. Bisq, RoboSats und Hodl Hodl in der üblichen Schreibweise erkannte die App schon, bei
+  Blockpit aber nicht im selbst vergebenen Kontonamen. Das Log nennt jetzt die Konten mit übernommenen Bitcoin-Vorgängen, getrennt nach KYC
+  und noKYC. Hast du solche Dateien mit v1.6 oder früher ausgewertet, erstelle die Reports neu und vergleiche sie.
+- **Rückfrage, wo „noKYC“ steht, die Datei aber als KYC zählt:** Die App und die Web-Version sperren jetzt die Berechnung und fragen nach,
+  wenn der Name eines Broker-Exports (21bitcoin, Bison, Swissquote, Strike, Pocket) noKYC sagt, ebenso, wenn der Name einer Verkaufstabelle
+  noKYC sagt und darin die Spalte `no_kyc` fehlt oder nicht in jeder Zeile ausgefüllt ist. Das CLI bricht bei einem solchen Namen eines
+  Broker-Exports ab. Vorher stand der Vorgang im Steuerreport. Die Berechnung bricht außerdem ab, wenn in einer KYC-Datei von Ledger ein
+  Konto noKYC heißt oder in der `manual_sales.csv` die Notiz noKYC sagt und `no_kyc` leer ist.
+- **Ja und Nein in den eigenen Tabellen:** In den Spalten `kyc` und `no_kyc` gelten jetzt auch „WAHR“ und „FALSCH“ aus dem deutschen Excel.
+  Unbekannte Einträge lehnt das Tool ab, vorher zählten sie still als Nein.
+- **Doppelt geladen, einmal als KYC und einmal als noKYC:** Enthalten zwei Quellen denselben Kauf, Verkauf oder Abgang, die eine als KYC und
+  die andere als noKYC, bricht die Berechnung ab. Vorher zählte der Bestand doppelt und stand auch im Steuerreport. Das passiert zum Beispiel,
+  wenn dieselbe Wallet einzeln und in einem ZIP mit „noKYC“ im Namen geladen wird oder ein Konto in CoinTracking umbenannt wurde.
+- **Hinweise unabhängig von noKYC-Daten:** Lagen noKYC-Daten dabei, fehlten im Steuerreport manchmal Hinweise zu den KYC-Daten
+  (doppelte Zeilen in Sammeldateien, Ledger-Exporte ohne `Account xpub`), oder die Nummern der Ledger-Wallets waren vertauscht. Heißt ein
+  KYC-Konto wie ein noKYC-Konto, kann sich deshalb die Nummer in Namen wie „Bitcoin 1 (2)“ ändern. Nennst du so einen Namen in einer
+  eigenen Tabelle, prüfe ihn.
+- **Fehlende Anschaffungsdaten bei Gebühren:** Steuerreport und Steuernachweis weisen jetzt auch dann mit „ACHTUNG“ darauf hin, wenn nur zu
+  einer in Bitcoin bezahlten Gebühr der Kauf fehlt, und nennen dieselbe Menge.
+- **Weniger fremde Hinweise im Steuernachweis:** Dass ein Dateiformat noch nicht an einem echten Export bestätigt ist, dass eine Datei
+  doppelte oder unbestätigte Vorgänge enthielt und woher die Wechselkurse stammen, steht dort nur noch, wenn ein Konto oder eine Wallet aus
+  der Datei bzw. der Kurs zu einem ausgewiesenen Vorgang gehört. Fehlen zu einem Abgang Anschaffungsdaten, stehen alle Hinweise zu den Dateien weiter im Nachweis, denn jede
+  kann die Ursache sein. Im Steuerreport stehen die Hinweise zu unbestätigtem Format und zu
+  doppelten oder unbestätigten Vorgängen der KYC-Dateien immer.
+- **Keine „noKYC intern“ mehr wegen anderer Kryptowährungen:** Ein Ledger- oder Trezor-Export mit anderen Kryptowährungen erzeugte die Datei auch ohne
+  noKYC-Vorgänge. Bei KYC-Dateien steht der Hinweis auf die übersprungenen Zeilen jetzt nur im Log.
 - **Nur noch ein Scrollbalken im Handbuch (Desktop):** Neben dem Scrollbalken des Handbuchs war der Balken der Seite dahinter zu
   sehen. Außerdem scrollte das Mausrad am Ende des Handbuchs die Seite dahinter weiter, nach dem Schließen stand sie woanders.
   Der Dialog „Bug melden“ zeigte in niedrigen Fenstern ebenfalls zwei Balken, auch das ist behoben.
 - **Eigene Symbole statt Schriftzeichen:** Pfeile, Haken, Warnzeichen und Download-Pfeile sind jetzt eigene Grafiken in
-  Textfarbe. Ältere Samsung-Geräte zeigten Zeichen wie → ← ✓ ⚠ ⬇ als bunte Emoji-Kacheln. In der Auswahl des Dateityps
-  steht bei nicht erkannten Dateien kein ✗ mehr vor dem Text, die rote Markierung bleibt.
+  Textfarbe. Ältere Samsung-Geräte zeigten solche Zeichen als bunte Emoji-Kacheln. In der Auswahl des Dateityps
+  steht bei nicht erkannten Dateien kein Kreuz mehr vor dem Text, die rote Markierung bleibt.
 
 ## v1.6 — 2026-11-07
 - **Kurstabellen bis 06.11.2026:** BTC/EUR-Tagesschlusskurse (Bitstamp) für in BTC bezahlte Gebühren, vorher bis 14.08.2026, und

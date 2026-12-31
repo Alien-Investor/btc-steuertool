@@ -20,6 +20,30 @@ FREIGRENZE_DEFAULT_AB_2024 = Decimal("1000")
 FREIGRENZE_DEFAULT_BIS_2023 = Decimal("600")
 
 
+# Ab dem Steuerjahr 2026 fragt die Anlage SO auch nach den Veräußerungspreisen außerhalb der
+# Jahresfrist. Vordruckmuster 2026, Zeile 49: „Nur bei Eintragungen in den Zeilen 44 bis 48“; die
+# ELSTER-Hilfe 2026 bittet „zur Vermeidung von Rückfragen“ ohne diese Bedingung darum, für alle Kryptowerte.
+LONG_TERM_PROCEEDS_SINCE = 2026
+_LONG_TERM_NOTE = {
+    2026: ("Anlage SO 2026, Zeile 49, hier nur Bitcoin. Laut Vordruck nur bei Eintragungen",
+           "in den Zeilen 44 bis 48, die ELSTER-Hilfe nennt diese Bedingung nicht"),
+}
+
+
+def long_term_proceeds_lines(year, disposals, fmt, scope: str = "") -> list[str]:
+    """Summe der Veräußerungspreise (vor Gebühren) für Einheiten nach Ablauf der Jahresfrist,
+    Verkäufe und Gebühren in BTC. Leer vor 2026 und ohne Veräußerung im Jahr."""
+    if not year or year < LONG_TERM_PROCEEDS_SINCE or not disposals:
+        return []
+    total = sum((_r(sr.proceeds_tax_free_eur) for sr in disposals), Decimal("0"))
+    note = _LONG_TERM_NOTE.get(year, ("Angabe für die Anlage SO, hier nur Bitcoin. Zeile und Bedingungen",
+                                      "stehen im Vordruck des Jahres"))
+    lines = [f"  Veräußerungspreise außerhalb der Jahresfrist{scope}: {fmt(total)}", f"    ({note[0]}", f"    {note[1]})"]
+    if any(sr.unmatched_btc > 0 or not sr.is_priced for sr in disposals):
+        lines.append("    ohne Mengen ohne Anschaffungsdaten und ohne Gebühren ohne Tageskurs")
+    return lines
+
+
 def _r(val) -> Decimal:
     # Decimal(str(val)) statt val.quantize(): leere Summen liefern int 0,
     # das kein quantize() kennt (siehe SellResult-Aggregate in models.py).
@@ -432,17 +456,22 @@ class TaxReport:
             lines.append("  Steuernachweis enthält nur den KYC-Teil.")
         elif total > 0:
             lines.append(f"  {grenze}: NICHT ERREICHT → steuerfrei")
-            lines.append("  Anlage SO: keine Angabe nötig.")
+            lines.append("  Anlage SO: kein Gewinn einzutragen." if self.year >= LONG_TERM_PROCEEDS_SINCE
+                         else "  Anlage SO: keine Angabe nötig.")
         elif total < 0:
             lines.append("  Ergebnis ist ein Verlust: in der Anlage SO angeben, einschließlich des")
             lines.append("  noKYC-Anteils. Er wird mit Gewinnen aus privaten Veräußerungsgeschäften")
             lines.append("  des Vorjahres oder späterer Jahre verrechnet (§ 23 Abs. 3 Satz 8 EStG).")
         else:
             lines.append(f"  {grenze}: kein steuerpflichtiger Gewinn")
+        lines.extend(long_term_proceeds_lines(
+            self.year, self.sells + self.fees + self.no_kyc_sells + self.no_kyc_fees,
+            lambda v: f"{v:,.2f} EUR", scope=" (KYC und noKYC)"))
         lines.append("  Weitere private Veräußerungsgeschäfte (z. B. Gold, andere Kryptowerte)")
         lines.append("  zählen für die Freigrenze mit.")
         unpriced = [sr for sr in self.fees + self.no_kyc_fees if not sr.is_priced]
-        uncovered = sum((sr.unmatched_btc for sr in self.sells + self.no_kyc_sells), Decimal("0"))
+        uncovered = sum((sr.unmatched_btc for sr in
+                         self.sells + self.fees + self.no_kyc_sells + self.no_kyc_fees), Decimal("0"))
         if unpriced or uncovered > 0:
             lines.append("  ACHTUNG: Summen unvollständig (Gebühren ohne Tageskurs oder Mengen")
             lines.append("  ohne Anschaffung, Einzelheiten in den Abschnitten unten bzw. im Report).")
@@ -491,6 +520,10 @@ class TaxReport:
             if self.fees:
                 lines.append(f"    davon aus Gebühren in BTC:         {_r(fee_gain_tax_free):>10,.2f} EUR")
             lines.append(f"  Freigrenze {self.year} ({_r(freigrenze):,.0f} EUR): {status}")
+            if total_gain_taxable < 0:
+                lines.append("  Ergebnis ist ein Verlust: in der Anlage SO angeben. Er wird mit Gewinnen aus")
+                lines.append("  privaten Veräußerungsgeschäften des Vorjahres oder späterer Jahre")
+                lines.append("  verrechnet (§ 23 Abs. 3 Satz 8 EStG).")
             lines.append(f"  Hinweis: Die Freigrenze gilt für ALLE privaten Veräußerungsgeschäfte")
             lines.append(f"  des Jahres zusammen (§ 23 EStG) — nicht nur für Bitcoin.")
         else:
@@ -503,6 +536,7 @@ class TaxReport:
                 lines.append(f"    davon aus Gebühren in BTC:         {_r(fee_gain_tax_free):>10,.2f} EUR")
 
         lines.append(f"  Gesamtgewinn/-verlust:            {_r(total_gain_taxable + total_gain_tax_free):>14,.2f} EUR")
+        lines.extend(long_term_proceeds_lines(self.year, self.sells + self.fees, lambda v: f"{v:,.2f} EUR"))
 
         unpriced = [sr for sr in self.fees if not sr.is_priced]
         if unpriced:
@@ -513,7 +547,7 @@ class TaxReport:
 
         # Ohne diesen Hinweis liest sich die Summe als vollständig — sie enthält
         # aber nur die Mengen, für die überhaupt ein Einstandspreis existiert.
-        uncovered_btc = sum((sr.unmatched_btc for sr in self.sells), Decimal("0"))
+        uncovered_btc = sum((sr.unmatched_btc for sr in self.sells + self.fees), Decimal("0"))
         if uncovered_btc > 0:
             lines.append(f"  {'─'*65}")
             lines.append(f"  ACHTUNG: {uncovered_btc:.8f} BTC ohne Anschaffungs-Zuordnung.")

@@ -10,7 +10,7 @@ gemeinsamen FiFo-Rechnung und allen offenen Zuordnungen.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
 
@@ -70,6 +70,7 @@ class MoveRow:
     method: str             # "tx-id" | "betrag" | "manuell" | "" (kein Eingang)
     kind: LinkKind | None   # None = Abgang ohne Eingang
     no_kyc: bool
+    no: int = 0             # Nummer der Umbuchung (engine.move_no), 0 = ohne Lots
 
     @property
     def covered(self) -> Decimal:
@@ -77,21 +78,31 @@ class MoveRow:
 
 
 def move_rows(engine, year: int | None = None) -> list[MoveRow]:
+    def no(obj) -> int:
+        return engine.move_no.get(id(obj), 0)
+
     rows = []
     for link, lots in engine.moves:
         when = max(link.giver.date, link.taker.date)
         rows.append(MoveRow(when, link.giver.wallet, link.taker.wallet, link.btc_amount,
-                            lots, link.method, link.kind, link.giver.no_kyc))
+                            lots, link.method, link.kind, link.giver.no_kyc, no(link)))
     for tx, lots in engine.parked:
         rows.append(MoveRow(tx.date, tx.wallet, EXTERN_WALLET,
                             sum((l.btc_amount for l in lots), ZERO) if lots else tx.btc_amount,
-                            lots, "", None, tx.no_kyc))
+                            lots, "", None, tx.no_kyc, no(tx)))
     for tx, lots, _missing in getattr(engine, "pulled", []):
         rows.append(MoveRow(tx.date, EXTERN_WALLET, tx.wallet, tx.btc_amount,
-                            lots, "extern", None, tx.no_kyc))
+                            lots, "extern", None, tx.no_kyc, no(tx)))
     if year:
         rows = [r for r in rows if de_date(r.date).year == year]
     return sorted(rows, key=lambda r: (r.date, r.src, r.dst))
+
+
+def way(path: tuple):
+    """Nummern der Umbuchungen eines Lots (Lot.path), die letzte zuerst."""
+    while path:
+        path, no = path
+        yield no
 
 
 def disposal_moves(rows: list[MoveRow], disposals: list) -> list[MoveRow]:
@@ -101,26 +112,20 @@ def disposal_moves(rows: list[MoveRow], disposals: list) -> list[MoveRow]:
 
     Umbuchungen ohne Bezug zu einem Abgang fallen weg: für das Steuerjahr sind sie
     ohne Bedeutung; vollständig stehen sie im Steuerreport (Rn. 103, auf Anforderung).
-    Ein Lot wird über (Anschaffungszeitpunkt, Quelle) wiedererkannt; trifft der
-    Schlüssel mehrere Umbuchungen, bleiben alle stehen (eine Zeile zu viel statt
-    einer Lücke in der Kette).
+    Menge und Anschaffungstage sind die der abgegebenen Einheiten, nicht die des
+    ganzen Übertrags: sonst legt ein kleiner Verkauf den Bestand offen (Audit v1.7, a-2).
+    Grundlage ist der Weg, den jedes Lot mitführt (Lot.path) — nie Zeitstempel oder
+    Kaufzeitpunkt vergleichen (b-1, b-2).
     """
-    todo = [(m.lot_wallet, sr.sell_tx.date, (m.lot_purchase_date, m.lot_source))
-            for sr in disposals for m in sr.matches if m.lot_wallet]
-    seen = set()
-    keep: set[int] = set()
-    while todo:
-        item = todo.pop()
-        if item in seen:
-            continue
-        seen.add(item)
-        wallet, until, key = item
-        for i, r in enumerate(rows):
-            if r.dst == wallet and r.date <= until and any(
-                    (l.purchase_date, l.source) == key for l in r.lots):
-                keep.add(i)
-                todo.append((r.src, r.date, key))
-    return [r for i, r in enumerate(rows) if i in keep]
+    shares: dict[int, list[Lot]] = {}
+    for sr in disposals:
+        for m in sr.matches:
+            part = Lot(m.lot_purchase_date, m.btc_used, m.cost_per_btc, m.lot_source, "", wallet=m.lot_wallet)
+            for no in way(m.lot_path):
+                shares.setdefault(no, []).append(part)
+    # Am selben Tag in der Reihenfolge des Weges: manual_*-Zeilen tragen 12:00 UTC (r2b-7)
+    return [replace(r, btc_amount=sum((l.btc_amount for l in shares[r.no]), ZERO), lots=shares[r.no])
+            for r in sorted(rows, key=lambda r: (de_date(r.date), r.no)) if r.no in shares]
 
 
 def _lot_range(lots: list[Lot]) -> str:

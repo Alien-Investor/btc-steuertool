@@ -70,6 +70,10 @@ def dst_alternative(date: datetime) -> datetime | None:
     return b if date == a else a
 
 
+def is_bitcoin(ticker: str) -> bool:
+    return ticker.strip().upper() in ("BTC", "XBT", "BITCOIN")
+
+
 class Stats:
     """Zähler je Datei für gesammelte Warnungen (eine Meldung je Art und Jahr, nicht je Zeile)."""
 
@@ -78,6 +82,10 @@ class Stats:
 
     def add(self, kind: str, year: int | None) -> None:
         self.counts[(kind, year)] = self.counts.get((kind, year), 0) + 1
+
+    def other_coin(self, ticker: str) -> None:
+        """Andere Währung: nur Log. Ein zweites Kürzel für Bitcoin wäre dagegen ein stiller Verlust (r2a-11, r3b-6)."""
+        self.add("btc_alias" if is_bitcoin(ticker) else "other_coin", None)
 
     def items(self):
         return sorted(self.counts.items(), key=lambda kv: (kv[0][1] or 0, kv[0][0]))
@@ -127,16 +135,19 @@ _STAT_TEXT = {
     "lightning": "{n} Lightning-Vorgang/-Vorgänge im Jahr {year} nicht erfasst — Lightning-Guthaben unterstützt das Tool "
                  "nicht. Kanal-Öffnungen und -Schließungen erscheinen als Abgang bzw. Eingang ohne Gegenstück.",
     "other_coin": "{n} Zeile(n) anderer Kryptowährungen übersprungen (nur BTC relevant).",
+    "btc_alias": "{n} Zeile(n) mit einem unbekannten Kürzel für Bitcoin nicht verarbeitet — Exportformat geändert? Bitte melden.",
     "failed": "{n} fehlgeschlagene Transaktion(en) im Jahr {year}: nur die Gebühr gebucht.",
 }
 
 
-def emit_stats(stats: Stats, *, label: str, filename: str, no_kyc: bool) -> None:
+def emit_stats(stats: Stats, *, label: str, filename: str, no_kyc: bool, txs: list[Transaction]) -> None:
     for (kind, year), n in stats.items():
         if kind == "null":
             continue
         warn_fmt("{file}: " + _STAT_TEXT[kind].replace("{n}", str(n)).replace("{year}", str(year)),
-                 internal=no_kyc or kind == "other_coin", year=year if kind != "unconfirmed" else None,
+                 internal=no_kyc, log_only=kind == "other_coin" and not no_kyc,
+                 year=year if kind != "unconfirmed" else None,
+                 txs=txs if kind == "unconfirmed" else None,
                  file=FileRef(filename, f"ein {label}-Export"))
 
 
@@ -148,7 +159,7 @@ def warn_unconfirmed_format(filename: str, origin: str, txs: list[Transaction], 
     warn_fmt(
         "{file} ({origin}): Format aus dem Quellcode abgeleitet, noch nicht an einem echten Export bestätigt — "
         "Ergebnis prüfen (Beträge, Gebühren, Zeiten), Abweichungen melden." + extra,
-        internal=no_kyc, file=FileRef(filename, "ein Wallet-Export"), origin=origin,
+        internal=no_kyc, file=FileRef(filename, "ein Wallet-Export"), origin=origin, txs=txs,
     )
 
 

@@ -304,7 +304,8 @@ class RandomLeakTest(unittest.TestCase):
     def test_no_private_token_survives(self):
         import random
         rng = random.Random(20261003)
-        vocab = sorted(diagnose._vocabulary())
+        # Zeilennummern bleiben mit Absicht stehen, „Zeile“ direkt vor einem Datum gibt es in keiner Meldung
+        vocab = sorted(diagnose._vocabulary() - {"zeile", "zeilen", "line"})
         # Voraussetzung: die privaten Wörter stehen nicht im Wörterbuch
         for w in self.FIRST + self.LAST + self.WORDS:
             for part in re.findall(r"[^\W\d_]+", w):
@@ -351,7 +352,10 @@ class Build(unittest.TestCase):
             (d / "wallets" / "nokyc").mkdir(parents=True)
             for n in ("sparrow.csv", "trezor.csv", "electrum_46.csv"):
                 shutil.copy(FX / n, d / "wallets" / f"privat_{n}")
-            shutil.copy(FX / "ledger.csv", d / "wallets" / "nokyc" / "versteck.csv")
+            # Eigene TX-IDs: die Vorlagen teilen sie, noKYC und KYC wären dann dieselbe Wallet (r4a-1)
+            (d / "wallets" / "nokyc" / "versteck.csv").write_text(
+                (FX / "ledger.csv").read_text(encoding="utf-8").replace("3e23e8", "4e23e8").replace("CA9781", "DA9781").replace("2e7d2c", "3e7d2c"),
+                encoding="utf-8")
             names = [p.name for p in d.rglob("*.csv")] + ["fx_cache.json"]
             warnings = run_dir(d)
         self.assertTrue(warnings)

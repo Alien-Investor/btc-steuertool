@@ -21,6 +21,7 @@
     var ICONS = {
       '→': strich('M5 12h14M13 6l6 6-6 6'),
       '←': strich('M19 12H5M11 18l-6-6 6-6'),
+      '↔': strich('M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4'),
       '✓': strich('M4.5 12.5l5 5 10-11', 2.4),
       '✕': X, '✗': X,
       '⚠': strich('M12 3.5 21.5 20h-19z') + strich('M12 10v4') + flaeche('M10.75 16.9a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0-2.5 0z'),
@@ -60,6 +61,36 @@
       ms.forEach(function (m) { if (m.type === 'characterData') ersetze(m.target); else m.addedNodes.forEach(durchlaufe); });
     }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     document.addEventListener('DOMContentLoaded', function () { durchlaufe(document.body); });
+    // Rückweg: Text mit den Originalzeichen. innerText und Zwischenablage kennen das SVG nicht, gespeichertes
+    // Log und kopierte Reports verloren sonst die Pfeile (Audit v1.7, c-1).
+    window.klartext = function (k) {
+      var tw = document.createTreeWalker(k, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT), s = '', n;
+      while ((n = tw.nextNode())) s += n.nodeType === 3 ? n.data : (n.getAttribute('data-zeichen') || '');
+      return s;
+    };
+    window.zeilentext = function (k) {   // Log: jede Zeile ist ein eigenes <div>
+      var z = Array.prototype.filter.call(k.childNodes, function (n) { return n.nodeName === 'DIV'; });
+      return z.length ? z.map(window.klartext).join('\n') : window.klartext(k);
+    };
+    document.addEventListener('copy', function (e) {
+      var sel = window.getSelection();
+      if (!e.clipboardData || !sel || !sel.rangeCount || sel.isCollapsed) return;
+      if (e.target.closest && e.target.closest('textarea,input')) return;   // Kopie aus einem Feld (r2a-14)
+      // Auf Log oder Report zuschneiden, wenn die Auswahl nur leer darüber hinausragt: ein Dreifachklick auf die
+      // letzte Zeile endet erst im nächsten Block (r2c-6). Enthält sie anderen Text, kopiert der Browser.
+      var bereich = sel.getRangeAt(0), nackt = function (s) { return s.replace(/\s+/g, ''); }, teil = null;
+      ['log', 'report-view'].forEach(function (id) {
+        var k = document.getElementById(id), r = document.createRange();
+        if (!k || !bereich.intersectsNode(k)) return;
+        r.selectNodeContents(k);
+        if (bereich.compareBoundaryPoints(Range.START_TO_START, r) > 0) r.setStart(bereich.startContainer, bereich.startOffset);
+        if (bereich.compareBoundaryPoints(Range.END_TO_END, r) < 0) r.setEnd(bereich.endContainer, bereich.endOffset);
+        if (nackt(r.toString()) === nackt(sel.toString())) teil = r.cloneContents();
+      });
+      if (!teil || !teil.querySelector('.ai-ico')) return;
+      e.clipboardData.setData('text/plain', window.zeilentext(teil));
+      e.preventDefault();
+    });
   })();
   </script>
   <!-- Selbst gehostet — kein Google-Fonts-CDN (Privacy) -->
@@ -484,7 +515,7 @@
           <li><strong>Strike:</strong> App/Web → Aktivität → Report erstellen</li>
           <li><strong>Pocket:</strong> Web → Verlauf → CSV herunterladen</li>
           <li><strong>Bisq:</strong> Bisq 1 (die klassische Desktop-App, nicht Bisq 2/Bisq Easy), Oberfläche auf Deutsch oder Englisch: Portfolio → Verlauf → Als CSV exportieren (englisch: Portfolio → History → Export to CSV). Bisq speichert als <code>tradeHistory.csv</code>.</li>
-          <li><strong>Andere Börsen über CoinTracking oder Blockpit:</strong> CoinTracking → Seite „Trade List“ (oder „Transactions“, früher „Enter Coins“) → Knopf „CSV“ über der Tabelle (oder eine CSV im CoinTracking-Importformat, das viele Börsen anbieten); Blockpit → Transaktionen → CSV exportieren. Jedes Konto darin wird eine eigene Wallet. Die Kontonamen aus der Datei erscheinen auch in Steuerreport und Steuernachweis, anders als die Namen deiner Wallets. Diese Formate sind aus der Dokumentation abgeleitet und noch nicht an echten Exporten bestätigt: Der Report zeigt dazu eine Warnung, bitte Beträge, Gebühren und Zeitzone prüfen und Abweichungen melden. Keine Wallet und keinen Broker doppelt laden (Sammelimport <em>und</em> eigener Export).</li>
+          <li><strong>Andere Börsen über CoinTracking oder Blockpit:</strong> CoinTracking → Seite „Trade List“ (oder „Transactions“, früher „Enter Coins“) → Knopf „CSV“ über der Tabelle (oder eine CSV im CoinTracking-Importformat, das viele Börsen anbieten); Blockpit → Transaktionen → CSV exportieren. Jedes Konto darin wird eine eigene Wallet. Die Namen von KYC-Konten aus der Datei erscheinen auch in Steuerreport und Steuernachweis, anders als die Namen deiner Wallets. Diese Formate sind aus der Dokumentation abgeleitet und noch nicht an echten Exporten bestätigt: Der Report zeigt dazu eine Warnung, bitte Beträge, Gebühren und Zeitzone prüfen und Abweichungen melden. Keine Wallet und keinen Broker doppelt laden (Sammelimport <em>und</em> eigener Export).</li>
         </ul>
         <p>Käufe ohne CSV (Robosats, Bargeld, P2P) oder bei Brokern ohne eigenen Parser trägst du in eine <code>manual_buys.csv</code> ein, private Verkäufe und Zahlungen mit Bitcoin in eine <code>manual_sales.csv</code> (siehe Fragen unten).</p>
 
@@ -492,14 +523,14 @@
         <p>Ziehe alle CSV-Dateien gleichzeitig in die gestrichelte Zone, oder klicke darauf und wähle sie aus. Ein ZIP mit CSVs geht auch. Die Reihenfolge ist egal, und jeden Broker erkennt die App am Inhalt der Datei. Der Dateiname zählt in vier Fällen:</p>
         <ul>
           <li><strong>Name der Wallet:</strong> Bei Wallet-Exporten wird der Dateiname zum Namen der Wallet (bei Ledger zählen die Kontonamen).</li>
-          <li><strong>noKYC:</strong> Steht „nokyc“ im Namen eines Wallet-Exports oder einer CoinTracking- oder Blockpit-Datei, stuft die App die ganze Datei als noKYC ein.</li>
-          <li><strong>Eigene Tabellen:</strong> „buys“ oder „kauf“ im Namen steht für Käufe, „sales“ oder „verkauf“ für Verkäufe. Fehlt beides, fragt die App nach.</li>
+          <li><strong>noKYC:</strong> Steht „nokyc“ (auch „no-kyc“ oder „ohne KYC“) im Namen eines Wallet-Exports oder einer CoinTracking- oder Blockpit-Datei, stuft die App die ganze Datei als noKYC ein. In CoinTracking- und Blockpit-Dateien zählt außerdem jedes Konto als noKYC, dessen Name das sagt oder Bisq, RoboSats, Hodl Hodl, Peach, AgoraDesk oder lnp2pbot nennt. Das System-Log listet, welche Konten als KYC und welche als noKYC zählen. Sagt der Name eines Broker-Exports noKYC oder der einer Verkaufstabelle, in der <code>no_kyc</code> nicht ausgefüllt ist, fragt die App nach.</li>
+          <li><strong>Eigene Tabellen:</strong> „buys“ oder „kauf“ im Namen steht für Käufe, „sales“ oder „verkauf“ für Verkäufe. Fehlt beides oder steht beides da, fragt die App nach.</li>
           <li><strong>JSON-Dateien:</strong> Jede <code>.json</code> liest die App als eigene Wechselkurse (<code>fx_cache.json</code>).</li>
         </ul>
-        <p>In der Tabelle kannst du jede Einstufung ändern.</p>
+        <p>In der Tabelle kannst du die Einstufung jeder Datei ändern.</p>
 
         <h2>3 · Erkennung prüfen</h2>
-        <p>Die Tabelle zeigt jede Datei mit dem erkannten Typ. Orange markierte Einträge können noKYC-Vorgänge enthalten: noKYC-Wallets, noKYC-Dateien aus CoinTracking oder Blockpit, Bisq, manuelle Käufe und die Übertrags-Zuordnung. Auch manuelle Verkäufe können noKYC sein, sie sind nicht markiert. noKYC-Vorgänge bleiben strikt vom Finanzamt-Report getrennt. Käufe, die du in der <code>manual_buys.csv</code> mit <code>kyc</code> = <code>ja</code> einträgst, stehen dagegen im Finanzamt-Report.</p>
+        <p>Die Tabelle zeigt jede Datei mit dem erkannten Typ. Orange markierte Einträge können noKYC-Vorgänge enthalten: noKYC-Wallets, noKYC-Dateien aus CoinTracking oder Blockpit, Bisq, manuelle Käufe und die Übertrags-Zuordnung. Auch manuelle Verkäufe und einzelne Konten in einer CoinTracking- oder Blockpit-Datei können noKYC sein, sie sind nicht markiert. noKYC-Vorgänge bleiben strikt vom Finanzamt-Report getrennt. Käufe, die du in der <code>manual_buys.csv</code> mit <code>kyc</code> = <code>ja</code> einträgst, stehen dagegen im Finanzamt-Report.</p>
         <div class="warn"><p><strong style="color:var(--orange)">Der eine Handgriff:</strong> Ein Wallet-Export (BitBox, Sparrow, Electrum, Trezor, Ledger) verrät nicht, ob die Wallet KYC- oder noKYC-Coins enthält. Führst du eine eigene noKYC-Wallet, stelle sie im Auswahlfeld auf „… (noKYC)“. Sonst behandelt die App sie als KYC-Wallet: Sie erscheint im Finanzamt-Report, oder die Berechnung bricht ab, sobald noKYC-Coins in ihr ankommen.</p></div>
         <p>Wird eine Datei nicht erkannt, bleibt die Berechnung gesperrt, bis du den Typ selbst wählst oder die Datei auf „Ignorieren“ stellst. So fällt keine geladene Datei unbemerkt weg.</p>
 
@@ -510,7 +541,7 @@
         <p>Pro Steuerjahr gibt es mehrere Dokumente, umschaltbar über die Tabs:</p>
         <ul>
           <li><strong>Steuerreport:</strong> die vollständige Übersicht: Käufe, Veräußerungen mit FiFo-Zuordnung, Haltefristen, alle Umbuchungen, Bestände zum 31.12., Zusammenfassung mit Freigrenzen-Check. Fürs Finanzamt nur, wenn es Unterlagen anfordert.</li>
-          <li><strong>Steuernachweis:</strong> formaler, druckfertiger Nachweis für Steuererklärung oder Steuerberater. Er enthält nur, was das Steuerjahr betrifft: alle Veräußerungen (auch steuerfreie), Gebühren in Bitcoin, Schenkungen und die Umbuchungen der dabei abgegebenen Bitcoin. Fürs Finanzamt.</li>
+          <li><strong>Steuernachweis:</strong> formaler, druckfertiger Nachweis für Steuererklärung oder Steuerberater. Er enthält nur, was das Steuerjahr betrifft: alle Veräußerungen (auch steuerfreie), Gebühren in Bitcoin, Schenkungen und die Umbuchungen der dabei abgegebenen Bitcoin. Ab 2026 nennt er bei Veräußerungen auch die Summe der Veräußerungspreise außerhalb der Jahresfrist (Anlage SO 2026, Zeile 49), nur für KYC. Hast du auch noKYC verkauft, zählt die Summe in „noKYC intern“. Fürs Finanzamt.</li>
           <li><strong>Käufe / Verkäufe (CSV):</strong> Tabellen für Excel oder LibreOffice. Optional.</li>
           <li><strong>⚠ noKYC intern:</strong> deine private Übersicht der noKYC-Käufe, -Verkäufe und -Bestände. Gab es im Jahr noKYC-Verkäufe (auch Gebühren in Bitcoin), steht oben die gemeinsame Freigrenzen-Rechnung aus KYC und noKYC: Sie sagt dir, ob und was in die Anlage SO gehört. Nicht ungefragt weitergeben.</li>
           <li><strong>⚠ Wallet-Abgleich intern:</strong> deine Wallets mit echten Namen, die Zuordnung aller Überträge, offene Punkte und der Vergleich zur früheren gemeinsamen Rechnung. Nicht ungefragt weitergeben.</li>
@@ -522,7 +553,7 @@
         <p>Fürs Finanzamt zählen der <strong>Steuernachweis</strong> (<code>steuernachweis_JAHR.txt</code>) und als Beleg die Original-CSVs der Broker, die er unter „Datenquellen“ nennt. Die CSVs musst du nicht von dir aus mitschicken. Bewahre sie aber auf: Das Finanzamt kann sie anfordern. Fordert es mehr an, etwa alle Käufe oder die Bestände zum 31.12., gibt der Steuerreport die vollständige Übersicht. Was es dann fragt, musst du vollständig und wahrheitsgemäß beantworten, auch zu noKYC-Beständen.</p>
 
         <h2>Häufige Fragen</h2>
-        <p><strong>Käufe in CHF oder USD (Swissquote, Pocket)?</strong><br>Die App rechnet sie mit dem EZB-Referenzkurs des Kauftags in EUR um (Wochenende/Feiertag: letzter Kurs davor). Die Kurstabelle liegt in der App, es wird kein Kursdienst angefragt. Liegt ein Kauf nach dem Datenstand der Tabelle, bricht die App mit einer Erklärung ab, statt einen alten Kurs zu nehmen.</p>
+        <p><strong>Käufe in CHF oder USD (Swissquote, Pocket)?</strong><br>Die App rechnet sie mit dem EZB-Referenzkurs des Kauftags in EUR um (Wochenende/Feiertag: letzter Kurs davor). Die Kurstabelle liegt in der App, es wird kein Kursdienst angefragt. Liegt ein Kauf nach dem Datenstand der Tabelle, bricht die App mit einer Erklärung ab, statt einen alten Kurs zu nehmen. Für ein abgelaufenes Steuerjahr reicht ein Export bis zum 31. Dezember.</p>
         <p><strong>Mehrere Wallets und Konten?</strong><br>Die App führt jede Wallet als eigenen Bestand und rechnet darin nach FiFo. Das BMF-Schreiben vom 06.03.2025 erlaubt FiFo als Vereinfachung (Rn. 61) und verlangt eine walletbezogene Betrachtung (Rn. 62). Auch jedes Börsenkonto behandelt die App als eigene Wallet. Bei einem Übertrag zwischen deinen Wallets gibt die abgebende Wallet ihre ältesten Einheiten ab; Kaufdatum und Einstand wandern mit in die empfangende Wallet. Zwei Punkte sind Auslegung, das Schreiben regelt sie nicht ausdrücklich: dass ein Börsenkonto als eigene Wallet zählt und welche Einheiten bei einem Übertrag wandern.</p>
         <p>Überträge erkennt die App an der Transaktions-ID, sonst an Betrag und Zeitpunkt (48 Stunden, bei der Lieferung nach einem Kauf über Pocket, Bisq oder <code>manual_buys.csv</code> bis zu 30 Tage). Ein Abgang ohne passenden Eingang gilt als Übertrag in eine nicht eingelesene eigene Wallet und wird im Log gemeldet. War es ein Verkauf, eine Zahlung oder eine Schenkung, musst du das selbst erfassen (siehe die nächsten Fragen), sonst fehlt der Vorgang in der Rechnung. Lade deshalb die Exporte aller Wallets. Sonderfälle wie eine Sammelauszahlung löst die optionale Datei <code>transfer_zuordnung.csv</code> (Format im Repository, <code>docs/DATENFORMATE.md</code>).</p>
         <p>In den Finanzamt-Dokumenten heißt deine Wallet nur „BitBox-Wallet“ (bzw. „Sparrow-Wallet“, „Trezor-Wallet“ …), bei mehreren „BitBox-Wallet 1“, „BitBox-Wallet 2“ und so weiter. Die echten Namen stehen nur in den internen Dateien (Wallet-Abgleich, noKYC intern) und im Log.</p>
@@ -530,7 +561,7 @@
         <p><strong>Bitcoin verschenkt oder gespendet?</strong><br>Trag vor dem Export ein Wort wie „Spende“, „Geschenk“ oder „Schenkung“ bei der Transaktion ein: in der BitBoxApp als Notiz, in Sparrow, Electrum und Trezor Suite als Label. Die App bucht die Zeile dann als unentgeltliche Übertragung: kein Verkauf, kein Gewinn, aber ein Abgang aus dem Bestand. Der Report nennt je Lot Kaufdatum und Einstand, weil dem Empfänger die Anschaffung zugerechnet wird (§ 23 Abs. 1 Satz 3 EStG). Eine dabei gezahlte Netzwerkgebühr bleibt eine kleine Veräußerung (siehe oben). Notizen mit „Gutschein“ oder „Gift Card“ und verneinte Formen wie „kein Geschenk“ wertet die App nicht als Schenkung. Ledger-Exporte enthalten kein Label. Dort bleibt die Schenkung als Übertrag in eine nicht eingelesene Wallet stehen; trag sie nicht als Verkauf ein.</p>
         <p><strong>Privat verkauft oder mit Bitcoin bezahlt?</strong><br>Verkäufe, die die App schon aus einem Export gelesen hat, trägst du nicht noch einmal ein. Jeder andere kommt als Zeile in eine <code>manual_sales.csv</code> (<code>date,btc_amount,eur_amount,note,no_kyc,wallet</code>), zum Beispiel <code>2024-06-15,0.00500000,325.00,Privatverkauf,,wallet1</code>. Spalten trennt ein Komma, kein Semikolon. Das Datum steht als JJJJ-MM-TT, Beträge mit Punkt. <code>btc_amount</code> ist die verkaufte Menge ohne Netzwerkgebühr, nicht gerundet. Sonst findet die App den passenden Abgang nicht. <code>eur_amount</code> ist der Betrag, den du nach Gebühren bekommen hast.</p>
         <p>Auch eine Zahlung mit Bitcoin ist eine Veräußerung (BMF-Schreiben vom 06.03.2025, Rn. 54). Als <code>eur_amount</code> gilt dann der vereinbarte Euro-Preis. Wurde keiner genannt, zählt der Marktwert der gezahlten Bitcoin in Euro (Rn. 60).</p>
-        <p>Kommen die Bitcoin aus deinem noKYC-Bestand, setze <code>no_kyc</code> auf <code>ja</code>. Vorsicht: In der <code>manual_buys.csv</code> heißt die Spalte <code>kyc</code> und bedeutet das Gegenteil. Leer bedeutet dort noKYC, hier KYC. <code>wallet</code> sagt, wo die Bitcoin beim Verkauf lagen: Dateiname des Wallet-Exports ohne <code>.csv</code>, bei Ledger der Kontoname, bei einem geladenen Broker dessen Name (z. B. <code>21bitcoin</code>). Bleibt die Spalte leer, sucht die App einen passenden Abgang.</p>
+        <p>Kommen die Bitcoin aus deinem noKYC-Bestand, setze <code>no_kyc</code> auf <code>ja</code>. Sagt die Notiz noKYC, darf die Spalte nicht leer sein, sonst bricht die Berechnung ab. Vorsicht: In der <code>manual_buys.csv</code> heißt die Spalte <code>kyc</code> und bedeutet das Gegenteil. Leer bedeutet dort noKYC, hier KYC. <code>wallet</code> sagt, wo die Bitcoin beim Verkauf lagen: Dateiname des Wallet-Exports ohne <code>.csv</code>, bei Ledger der Kontoname, bei einem geladenen Broker dessen Name (z. B. <code>21bitcoin</code>). Bleibt die Spalte leer, sucht die App einen passenden Abgang.</p>
         <p><strong>Mein Broker fehlt?</strong><br>Käufe trägst du in die <code>manual_buys.csv</code> ein (<code>date,btc_amount,eur_amount,note,kyc,wallet</code>), bei KYC-Brokern wie Coinbase mit <code>kyc</code> = <code>ja</code>; <code>eur_amount</code> ist der Gesamtbetrag samt Gebühren, <code>wallet</code> optional die eigene Wallet, an die geliefert wurde. Verkäufe kommen in die <code>manual_sales.csv</code> (siehe vorige Frage), bei KYC-Brokern bleiben <code>no_kyc</code> und <code>wallet</code> leer. Oder du nimmst einen Export aus CoinTracking oder Blockpit (siehe oben). Schick uns außerdem die CSV-Kopfzeile ohne echte Daten an <a href="mailto:kontakt@alien-investor.org">kontakt@alien-investor.org</a>. Neue Parser kommen mit einem Update.</p>
         <p><strong>Etwas klappt nicht?</strong><br>„Bug melden“ unten auf der Seite. Dort kannst du eine <em>Diagnose</em> erstellen: erkannte Dateitypen, Zeilenzahl, den Aufbau der ersten Zeile nicht erkannter Dateien (nur bekannte Spaltennamen) und die Meldungen der letzten Berechnung, ohne Dateinamen, Beträge, Tagesdaten, Adressen und Wallet-Namen; Jahreszahlen und Zeilennummern bleiben stehen. Du siehst sie vor dem Senden vollständig; sie geht mit in die Mail oder lässt sich als Datei speichern. Das volle Log („Log speichern“) enthält dagegen Wallet-Namen und Beträge und ist nur für dich gedacht. Support gibt es zu Technik und Dateiformaten, nicht zu Steuerfragen.</p>
         <p><strong>Erst mal ausprobieren?</strong><br>„Mit Beispieldaten testen“ lädt fiktive Daten für die sechs direkt unterstützten Broker, zwei BitBox-Wallets und die manuellen Tabellen. Oder die Beispieldaten als ZIP speichern und selbst in die Zone ziehen.</p>
@@ -553,7 +584,7 @@
           <li><strong>Strike:</strong> App/Web → Activity → Generate report</li>
           <li><strong>Pocket:</strong> Web → History → Download CSV</li>
           <li><strong>Bisq:</strong> Bisq 1 (the classic desktop app, not Bisq 2/Bisq Easy) with the interface set to English or German: Portfolio → History → Export to CSV. Bisq saves the file as <code>tradeHistory.csv</code>.</li>
-          <li><strong>Other exchanges via CoinTracking or Blockpit:</strong> CoinTracking → "Trade List" page (or "Transactions", formerly "Enter Coins") → "CSV" button above the table (or a CSV in the CoinTracking import format that many exchanges offer); Blockpit → Transactions → Export CSV. Every account in the file becomes its own wallet. Unlike your wallet names, the account names from the file also appear in the Steuerreport and Steuernachweis. These formats are derived from the documentation and not yet confirmed against real exports: the report shows a warning, so please check amounts, fees and time zone and report deviations. Do not load any wallet or broker twice (aggregate export <em>and</em> its own export).</li>
+          <li><strong>Other exchanges via CoinTracking or Blockpit:</strong> CoinTracking → "Trade List" page (or "Transactions", formerly "Enter Coins") → "CSV" button above the table (or a CSV in the CoinTracking import format that many exchanges offer); Blockpit → Transactions → Export CSV. Every account in the file becomes its own wallet. Unlike your wallet names, the names of KYC accounts from the file also appear in the Steuerreport and Steuernachweis. These formats are derived from the documentation and not yet confirmed against real exports: the report shows a warning, so please check amounts, fees and time zone and report deviations. Do not load any wallet or broker twice (aggregate export <em>and</em> its own export).</li>
         </ul>
         <p>Purchases without a CSV (Robosats, cash, P2P) or from brokers without a dedicated parser go into a <code>manual_buys.csv</code>, private sales and payments made in bitcoin into a <code>manual_sales.csv</code> (see questions below).</p>
 
@@ -561,14 +592,14 @@
         <p>Drag all CSV files into the dashed zone at once, or click it and select them. A ZIP containing CSVs works too. Order does not matter, and the app detects every broker from the file contents. The file name counts in four cases:</p>
         <ul>
           <li><strong>Wallet name:</strong> For wallet exports, the file name becomes the wallet's name (for Ledger, the account names count).</li>
-          <li><strong>noKYC:</strong> If the name of a wallet export or of a CoinTracking or Blockpit file contains "nokyc", the app classifies the whole file as noKYC.</li>
-          <li><strong>Your own tables:</strong> "buys" in the name means purchases, "sales" means sales (the German "kauf" and "verkauf" work too). If neither is there, the app asks.</li>
+          <li><strong>noKYC:</strong> If the name of a wallet export or of a CoinTracking or Blockpit file contains "nokyc" (also "no-kyc" or "without KYC"), the app classifies the whole file as noKYC. In CoinTracking and Blockpit files, every account whose name says so or mentions Bisq, RoboSats, Hodl Hodl, Peach, AgoraDesk or lnp2pbot also counts as noKYC. The system log lists which accounts count as KYC and which as noKYC. If the name of a broker export says noKYC, or that of a sales table in which <code>no_kyc</code> is not filled in, the app asks.</li>
+          <li><strong>Your own tables:</strong> "buys" in the name means purchases, "sales" means sales (the German "kauf" and "verkauf" work too). If neither or both are there, the app asks.</li>
           <li><strong>JSON files:</strong> The app reads every <code>.json</code> as your own exchange rates (<code>fx_cache.json</code>).</li>
         </ul>
-        <p>You can change every classification in the table.</p>
+        <p>You can change the classification of every file in the table.</p>
 
         <h2>3 · Check detection</h2>
-        <p>The table shows each file with its detected type. Entries marked orange may contain noKYC transactions: noKYC wallets, noKYC files from CoinTracking or Blockpit, Bisq, manual buys and the transfer assignment. Manual sells can be noKYC too; they are not marked. noKYC transactions stay strictly separated from the tax office report. Purchases you enter in <code>manual_buys.csv</code> with <code>kyc</code> = <code>ja</code>, however, do appear in the tax office report.</p>
+        <p>The table shows each file with its detected type. Entries marked orange may contain noKYC transactions: noKYC wallets, noKYC files from CoinTracking or Blockpit, Bisq, manual buys and the transfer assignment. Manual sells and individual accounts in a CoinTracking or Blockpit file can be noKYC too; they are not marked. noKYC transactions stay strictly separated from the tax office report. Purchases you enter in <code>manual_buys.csv</code> with <code>kyc</code> = <code>ja</code>, however, do appear in the tax office report.</p>
         <div class="warn"><p><strong style="color:var(--orange)">The one manual step:</strong> A wallet export (BitBox, Sparrow, Electrum, Trezor, Ledger) cannot reveal whether the wallet holds KYC or noKYC coins. If you run a dedicated noKYC wallet, switch it to "… (noKYC)" in the dropdown. Otherwise the app treats it as a KYC wallet: it appears in the official report, or the calculation stops as soon as noKYC coins arrive in it.</p></div>
         <p>If a file is not recognized, the calculation stays locked until you pick a type yourself or set the file to "Ignore". So no loaded file is dropped silently.</p>
 
@@ -579,7 +610,7 @@
         <p>Each tax year has several documents, switchable via the tabs. <strong>The reports are in German</strong>, since they are made for the German tax office:</p>
         <ul>
           <li><strong>Tax report (Steuerreport):</strong> the complete overview: purchases, disposals with FiFo matching, holding periods, all transfers, holdings on 31 December, summary with exemption-limit check. For the tax office only if it requests documents.</li>
-          <li><strong>Tax evidence (Steuernachweis):</strong> formal, print-ready statement for your tax return or tax advisor. It contains only what concerns the tax year: all disposals (tax-free ones too), fees paid in bitcoin, gifts and the transfers of the bitcoin given up in them. For the tax office.</li>
+          <li><strong>Tax evidence (Steuernachweis):</strong> formal, print-ready statement for your tax return or tax advisor. It contains only what concerns the tax year: all disposals (tax-free ones too), fees paid in bitcoin, gifts and the transfers of the bitcoin given up in them. From 2026, if there were disposals, it also states the total sale prices of bitcoin held for more than one year (Anlage SO 2026, line 49), KYC only. If you sold noKYC bitcoin too, use the total in "noKYC internal". For the tax office.</li>
           <li><strong>Buys / Sells (CSV):</strong> tables for Excel or LibreOffice. Optional.</li>
           <li><strong>⚠ noKYC internal:</strong> your private overview of noKYC purchases, sales and holdings. If you had noKYC sales in the year (including fees paid in bitcoin), the top shows the combined exemption-limit check across KYC and noKYC: it tells you whether and what belongs in Anlage SO. Do not hand it over unless asked.</li>
           <li><strong>⚠ Wallet check internal:</strong> your wallets with their real names, the matching of all transfers, open items and the comparison with the former pooled calculation. Do not hand it over unless asked.</li>
@@ -591,7 +622,7 @@
         <p>For the tax office, what counts is the <strong>Steuernachweis</strong> (<code>steuernachweis_YEAR.txt</code>) plus, as evidence, the original CSVs of the brokers it lists under "Datenquellen". You do not have to send the CSVs on your own initiative, but keep them: the tax office can request them. If it asks for more, such as all purchases or the holdings on 31 December, the Steuerreport gives the complete overview. Whatever it then asks, you must answer completely and truthfully, noKYC holdings included.</p>
 
         <h2>Frequently asked</h2>
-        <p><strong>Purchases in CHF or USD (Swissquote, Pocket)?</strong><br>The app converts them to EUR at the ECB reference rate of the purchase day (weekend/holiday: last rate before). The rate table ships with the app; no rate service is queried. If a purchase lies after the table's data date, the app stops with an explanation instead of using an old rate.</p>
+        <p><strong>Purchases in CHF or USD (Swissquote, Pocket)?</strong><br>The app converts them to EUR at the ECB reference rate of the purchase day (weekend/holiday: last rate before). The rate table ships with the app; no rate service is queried. If a purchase lies after the table's data date, the app stops with an explanation instead of using an old rate. For a past tax year, an export up to 31 December is enough.</p>
         <p><strong>Several wallets and accounts?</strong><br>The app keeps every wallet as a separate holding and applies FiFo within it. The German Federal Ministry of Finance letter of 06.03.2025 allows FiFo as a simplification (para. 61) and requires a per-wallet view (para. 62). The app also treats every exchange account as a wallet of its own. On a transfer between your wallets, the sending wallet gives up its oldest units; purchase date and cost travel with them into the receiving wallet. Two points are interpretation, the letter does not address them explicitly: that an exchange account counts as its own wallet, and which units move on a transfer.</p>
         <p>The app matches transfers by transaction ID, otherwise by amount and time (48 hours; up to 30 days for the delivery after a purchase via Pocket, Bisq or <code>manual_buys.csv</code>). An outgoing transfer without a matching incoming one counts as a transfer to one of your wallets that was not loaded and is reported in the log. If it was a sale, a payment or a gift, you have to record it yourself (see the next questions), otherwise it is missing from the calculation. So load the exports of all your wallets. Special cases such as a pooled withdrawal are solved with the optional file <code>transfer_zuordnung.csv</code> (format in the repository, <code>docs/DATENFORMATE.md</code>).</p>
         <p>In the documents for the tax office your wallet is only called "BitBox-Wallet" (or "Sparrow-Wallet", "Trezor-Wallet" …), with several wallets "BitBox-Wallet 1", "BitBox-Wallet 2" and so on. The real names appear only in the internal files (wallet check, noKYC internal) and in the log.</p>
@@ -599,7 +630,7 @@
         <p><strong>Gave bitcoin away or donated it?</strong><br>Before exporting, add a word like "gift", "donation", "Spende", "Geschenk" or "Schenkung" to the transaction: as a note in the BitBoxApp, as a label in Sparrow, Electrum and Trezor Suite. The app then books the line as a gratuitous transfer: no sale, no gain, but the coins leave your holdings. The report lists purchase date and cost per lot, because the acquisition is attributed to the recipient (§ 23 (1) sentence 3 EStG). A network fee paid along the way is still a small disposal (see above). Notes containing "gift card" or "Gutschein" (voucher) and negations such as "not a gift" are not treated as gifts. Ledger exports contain no label. There the gift remains a transfer to a wallet that was not loaded; do not enter it as a sale.</p>
         <p><strong>Sold privately or paid with bitcoin?</strong><br>Do not enter sales again that the app has already read from an export. Enter every other one as a line in a <code>manual_sales.csv</code> (<code>date,btc_amount,eur_amount,note,no_kyc,wallet</code>), for example <code>2024-06-15,0.00500000,325.00,Private sale,,wallet1</code>. Separate columns with commas, not semicolons. Write the date as YYYY-MM-DD and amounts with a decimal point. <code>btc_amount</code> is the amount sold without the network fee, not rounded. Otherwise the app cannot find the matching outgoing transfer. <code>eur_amount</code> is what you received after fees.</p>
         <p>Paying with bitcoin is a disposal too (German Federal Ministry of Finance letter of 06.03.2025, para. 54). The <code>eur_amount</code> is then the agreed euro price. If none was stated, use the euro market value of the bitcoin paid (para. 60).</p>
-        <p>If the bitcoin come from your noKYC holdings, set <code>no_kyc</code> to <code>ja</code>. Careful: in <code>manual_buys.csv</code> the column is called <code>kyc</code> and means the opposite. Empty means noKYC there and KYC here. <code>wallet</code> says where the bitcoin were held when sold: the file name of the wallet export without <code>.csv</code>, for Ledger the account name, for a loaded broker its name (e.g. <code>21bitcoin</code>). If left empty, the app looks for a matching outgoing transfer.</p>
+        <p>If the bitcoin come from your noKYC holdings, set <code>no_kyc</code> to <code>ja</code>. If the note says noKYC, the column must not be empty, otherwise the calculation stops. Careful: in <code>manual_buys.csv</code> the column is called <code>kyc</code> and means the opposite. Empty means noKYC there and KYC here. <code>wallet</code> says where the bitcoin were held when sold: the file name of the wallet export without <code>.csv</code>, for Ledger the account name, for a loaded broker its name (e.g. <code>21bitcoin</code>). If left empty, the app looks for a matching outgoing transfer.</p>
         <p><strong>My broker is missing?</strong><br>Enter purchases in <code>manual_buys.csv</code> (<code>date,btc_amount,eur_amount,note,kyc,wallet</code>), for KYC brokers like Coinbase with <code>kyc</code> = <code>ja</code>; <code>eur_amount</code> is the total including fees, <code>wallet</code> is optional: your own wallet the coins were delivered to. Sales go into <code>manual_sales.csv</code> (see previous question); for KYC brokers leave <code>no_kyc</code> and <code>wallet</code> empty. Or use an export from CoinTracking or Blockpit (see above). Please also send the CSV header line without real data to <a href="mailto:kontakt@alien-investor.org">kontakt@alien-investor.org</a>. New parsers arrive with an update.</p>
         <p><strong>Something does not work?</strong><br>"Report a bug" at the bottom of the page. There you can create a <em>diagnosis</em>: detected file types, line counts, the structure of the first line of unrecognized files (known column names only) and the messages of the last calculation, without file names, amounts, exact dates, addresses or wallet names; years and line numbers remain. You see all of it before sending; it goes into the email or can be saved as a file. The full log ("Save log") does contain wallet names and amounts and is meant for you only. Support covers technical and file-format questions, not tax questions.</p>
         <p><strong>Try it first?</strong><br>"Try with sample data" loads fictitious data for the six directly supported brokers, two BitBox wallets and the manual tables. Or save the sample data as a ZIP and drag it into the zone yourself.</p>
@@ -678,6 +709,7 @@
         <span class="py-spinner"></span>
         <span id="py-loading-text">Rechenkern wird geladen (einmalig, kann kurz dauern)…</span>
       </div>
+      <div class="nokyc-hint hidden" id="ask-hint" style="border-color:rgba(255,68,102,.4); background:rgba(255,68,102,.06); color:var(--red)"></div>
       <div class="nokyc-hint hidden" id="unknown-hint" style="border-color:rgba(255,68,102,.4); background:rgba(255,68,102,.06); color:var(--red)">
         ✗ <strong>Nicht erkannte Datei(en) in der Liste.</strong> Damit kein unvollständiger Report entsteht,
         ist die Berechnung gesperrt: Bitte den richtigen Typ im Dropdown wählen — oder bewusst auf
@@ -821,9 +853,11 @@
           '<span style="font-size:.72rem">BitBox · Sparrow · Electrum · Trezor Suite · Ledger Wallet · 21bitcoin · Bison · Swissquote · Strike · Pocket · Bisq · CoinTracking/Blockpit-Export · manuelle Käufe/Verkäufe</span><br>' +
           '<span style="font-size:.72rem; color:var(--orange)">noKYC bleibt getrennt: Bisq automatisch, manuelle Käufe per kyc-Spalte — noKYC-Wallets nach dem Laden im Dropdown markieren</span><br>' +
           '<span style="font-size:.72rem">Zum Ausprobieren: <a href="examples/beispieldaten.zip" download onclick="event.stopPropagation()" style="color:var(--neon)">Beispieldaten (ZIP)</a> herunterladen und hierher ziehen — oder unten „Mit Beispieldaten testen“</span>',
-        nokycHint: '⚠ <strong>noKYC-Wallet dabei?</strong> Wallet-Exporte (BitBox, Sparrow, Electrum, Trezor, Ledger) werden zunächst als KYC eingestuft. ' +
-          'Eine dedizierte noKYC-Wallet (z.B. für Bisq-, Robosats- oder Bargeld-Käufe) im Dropdown auf ' +
+        nokycHint: '⚠ <strong>noKYC-Wallet dabei?</strong> Wallet-Exporte (BitBox, Sparrow, Electrum, Trezor, Ledger) sowie CoinTracking- und Blockpit-Dateien werden zunächst als KYC eingestuft. ' +
+          'Eine reine noKYC-Wallet oder -Datei (z.B. für Bisq-, Robosats- oder Bargeld-Käufe) im Dropdown auf ' +
           '„… (noKYC)" umstellen — sonst erscheint sie im Finanzamt-Report.',
+        askHint: '✗ <strong>Der Name der Datei, des Ordners oder des ZIP sagt noKYC, die Datei zählt aber als KYC</strong> und stünde im Steuerreport. Die Berechnung ist gesperrt, bis du entscheidest: ' +
+          'Sind es KYC-Vorgänge, wähle den Typ im Auswahlfeld. Sonst stelle die Datei auf „Ignorieren“. noKYC-Käufe gehören in <code>manual_buys.csv</code>, noKYC-Verkäufe in <code>manual_sales.csv</code> mit <code>ja</code> in der Spalte <code>no_kyc</code>.',
         unknownHint: '✗ <strong>Nicht erkannte Datei(en) in der Liste.</strong> Damit kein unvollständiger Report entsteht, ' +
           'ist die Berechnung gesperrt: Bitte den richtigen Typ im Dropdown wählen — oder bewusst auf ' +
           '„Ignorieren" stellen. Broker fehlt? CSV-Kopfzeile (ohne echte Daten) an ' +
@@ -871,6 +905,7 @@
           fxcache:      'fx_cache.json (Kurse)',
           ignore:       'Ignorieren',
           manual_ambig: 'Käufe oder Verkäufe? — bitte wählen',
+          nokyc_ask:    'noKYC im Namen?',
           unknown:      'Nicht erkannt — bitte wählen',
         },
         docLabels: {
@@ -882,8 +917,9 @@
           'wallet_abgleich_intern_': '⚠ Wallet-Abgleich intern',
         },
         errInputsChanged: 'Dateien oder Einstufung wurden während der Berechnung geändert — bitte erneut berechnen.',
+        logNowNokyc: n => `„${n}“ lag schon in der Liste, das ZIP sagt aber noKYC. Bitte die Einstufung in der Tabelle prüfen.`,
         logNameClash: (n, u) => `Zwei verschiedene Dateien heißen „${n}" — beide behalten, die zweite läuft als „${u}". Bitte prüfen, ob das gewollt ist.`,
-        logZipNested: n => `„${n}" ist ein verschachteltes ZIP und wurde NICHT entpackt — bitte separat entpacken und die Dateien einzeln laden.`,
+        logZipNested: n => `„${n}" ist ein verschachteltes ZIP und wurde NICHT entpackt — bitte separat entpacken und die Dateien einzeln laden. noKYC-Dateien danach in der Tabelle als noKYC einstufen.`,
         logZipShort: (n, got, want) => `„${n}": nur ${got} von ${want} Einträgen entpackt — der Rest nutzt ein nicht unterstütztes Kompressionsverfahren. Bitte manuell entpacken.`,
         logZip: (n, c) => `ZIP „${n}" entpackt: ${c} Dateien.`,
         logZipFail: n => `„${n}" konnte nicht entpackt werden — bitte manuell entpacken und die Dateien einzeln laden.`,
@@ -967,9 +1003,11 @@
           '<span style="font-size:.72rem">BitBox · Sparrow · Electrum · Trezor Suite · Ledger Wallet · 21bitcoin · Bison · Swissquote · Strike · Pocket · Bisq · CoinTracking/Blockpit export · manual buys/sells</span><br>' +
           '<span style="font-size:.72rem; color:var(--orange)">noKYC stays separate: Bisq automatically, manual buys via kyc column — mark noKYC wallets in the dropdown after loading</span><br>' +
           '<span style="font-size:.72rem">To try it out: download the <a href="examples/beispieldaten.zip" download onclick="event.stopPropagation()" style="color:var(--neon)">sample data (ZIP)</a> and drop it here — or click "Try with sample data" below</span>',
-        nokycHint: '⚠ <strong>Got a noKYC wallet?</strong> Wallet exports (BitBox, Sparrow, Electrum, Trezor, Ledger) are initially classified as KYC. ' +
-          'Switch a dedicated noKYC wallet (e.g. for Bisq, Robosats or cash buys) to ' +
+        nokycHint: '⚠ <strong>Got a noKYC wallet?</strong> Wallet exports (BitBox, Sparrow, Electrum, Trezor, Ledger) and CoinTracking or Blockpit files are initially classified as KYC. ' +
+          'Switch a dedicated noKYC wallet or file (e.g. for Bisq, Robosats or cash buys) to ' +
           '"… (noKYC)" in the dropdown — otherwise it ends up in the tax-office report.',
+        askHint: '✗ <strong>The name of the file, folder or ZIP says noKYC, but the file counts as KYC</strong> and would appear in the Steuerreport. The calculation is locked until you decide: ' +
+          'if these are KYC transactions, choose the type in the dropdown. Otherwise set the file to "Ignore". noKYC buys belong in <code>manual_buys.csv</code>, noKYC sales in <code>manual_sales.csv</code> with <code>ja</code> in the <code>no_kyc</code> column.',
         unknownHint: '✗ <strong>Unrecognized file(s) in the list.</strong> To prevent an incomplete report, ' +
           'calculation is locked: please pick the correct type in the dropdown — or deliberately set it to ' +
           '"Ignore". Broker missing? Send the CSV header line (without real data) to ' +
@@ -1019,6 +1057,7 @@
           fxcache:      'fx_cache.json (FX rates)',
           ignore:       'Ignore',
           manual_ambig: 'Buys or sells? — please choose',
+          nokyc_ask:    'noKYC in the name?',
           unknown:      'Not recognized — please choose',
         },
         docLabels: {
@@ -1030,8 +1069,9 @@
           'wallet_abgleich_intern_': '⚠ Wallet check internal',
         },
         errInputsChanged: 'Files or classification changed during the calculation — please calculate again.',
+        logNowNokyc: n => `"${n}" was already in the list, but the ZIP says noKYC. Please check its classification in the table.`,
         logNameClash: (n, u) => `Two different files are named "${n}" — keeping both, the second one runs as "${u}". Please check whether that is intended.`,
-        logZipNested: n => `"${n}" is a nested ZIP and was NOT extracted — please unzip it separately and load the files individually.`,
+        logZipNested: n => `"${n}" is a nested ZIP and was NOT extracted — please unzip it separately and load the files individually. Then set noKYC files to noKYC in the table.`,
         logZipShort: (n, got, want) => `"${n}": only ${got} of ${want} entries extracted — the rest use an unsupported compression method. Please unzip manually.`,
         logZip: (n, c) => `Unpacked ZIP "${n}": ${c} files.`,
         logZipFail: n => `Could not unpack "${n}" — please unzip it manually and load the files individually.`,
@@ -1112,6 +1152,7 @@
       document.getElementById('dropzone').innerHTML = dz.join('<br>');
       setHtml('nokyc-hint', t.nokycHint);
       setHtml('unknown-hint', t.unknownHint);
+      setHtml('ask-hint', t.askHint);
       setText('th-file', t.thFile); setText('th-size', t.thSize); setText('th-type', t.thType);
       setText('btn-demo', t.btnDemo); setText('btn-reset', t.btnReset); setText('btn-run', t.btnRun);
       setText('py-loading-text', t.pyLoading);
@@ -1203,10 +1244,44 @@
       // manual_ambig wie 'unknown', statt eine Richtung zu raten (SA2-03).
       // nokyc: Kauf- oder Verkaufsdatei unklar — kann noKYC sein (Diagnose zählt sie nur, R3-B6c)
       manual_ambig: { target: null,                               max: 999, nokyc: true },
+      // Name sagt noKYC, der Typ zählt als KYC: sperrt, bis der Nutzer entscheidet (r3a-1)
+      nokyc_ask:    { target: null,                               max: 999, nokyc: true },
       unknown:      { target: null,                               max: 999 },
     };
     // Typen, die die Berechnung sperren, bis der Nutzer sie auflöst
-    const BLOCKING_TYPES = ['unknown', 'manual_ambig'];
+    const BLOCKING_TYPES = ['unknown', 'manual_ambig', 'nokyc_ask'];
+
+    // „nokyc“ im Namen, auch „no-kyc“, „no_kyc“, „ohne KYC“ — dieselbe Regel wie parsers.is_nokyc_name. Ein Ordner im ZIP
+    // zählt nur, wenn er nicht zugleich KYC nennt („KYC und noKYC“ ist ein Sammelordner). Audit v1.7, a-4 und c-4.
+    // „ohne noKYC“ heißt KYC (r3a-9).
+    const NOKYC_RE = /nokyc|(^|[^a-zäöüß])(non?|not|nicht|keine?|ohne|without|zero)(%20|[^a-z0-9äöüß])*kyc|kyc(%20|[^a-z0-9äöüß,;])*(frei|free|nein|los|less)(e[mnrs]?)?(?![a-zäöüß])|kyc *[:=] *no(?![a-zäöüß]|\.? *\d)/gi;
+    const DOUBLE_NO_RE = /(^|[^a-zäöüß])(not|nicht|keine?|ohne|without)(%20|[ _.-])*non?(%20|[ _.-])*kyc/gi;
+    function isNokycPath(name) {
+      const teile = name.normalize('NFC').split(/[\\/]/).map(t => t.replace(DOUBLE_NO_RE, '$1 '));
+      return teile.some((t, i) => {
+        const rest = t.replace(NOKYC_RE, '');
+        return rest !== t && (i === teile.length - 1 || !/kyc/i.test(rest));
+      });
+    }
+
+    // Der Name sagt noKYC, dieser Typ zählt aber als KYC (Börsen-Export, Verkäufe ohne no_kyc): nicht still ins
+    // Finanzamt-Dokument, sondern fragen (r3a-1). Bei Verkäufen genügt eine gefüllte Spalte no_kyc in jeder Zeile.
+    const KYC_ONLY = ['btc21', 'bison', 'swissquote', 'strike', 'pocket'];
+    function asksNokyc(name, bytes, type) {
+      if (type !== 'manual_sales' && !KYC_ONLY.includes(type) || !isNokycPath(name)) return false;
+      if (type !== 'manual_sales') return true;
+      const rows = new TextDecoder('utf-8').decode(bytes).split(/\r\n|\n|\r/).filter(z => /[^\s,"]/.test(z));
+      const cells = z => (z.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map(c => c.replace(/,$/, '').replace(/^"|"$/g, '').trim());
+      const head = cells(rows[0] || ''), i = head.indexOf('no_kyc');
+      const used = ['date', 'btc_amount', 'eur_amount'].map(c => head.indexOf(c));
+      // Zeilen ohne Datum und Beträge („Summe“) überspringt auch der Parser (r4b-10); „-“ gilt dort als leer
+      return rows.slice(1).map(cells).some(z => used.some(c => z[c]) && (i < 0 || !z[i] || /^[-–—]$/.test(z[i])));
+    }
+    // Einstufung einer neuen Datei; `ask` merkt sich den erkannten Typ für die Rückfrage
+    function classify(name, bytes) {
+      const type = sniffType(name, bytes);
+      return asksNokyc(name, bytes, type) ? { type: 'nokyc_ask', ask: type } : { type };
+    }
 
     function sniffType(name, bytes) {
       const lower = name.toLowerCase();
@@ -1218,7 +1293,7 @@
       const h = utf8.split(/\r?\n/)[0].trim();
       const hLatin = latin.split(/\r?\n/)[0].trim();
 
-      if (h.startsWith('Time,Type,Amount,Unit'))        return lower.includes('nokyc') ? 'bitbox_nokyc' : 'bitbox';
+      if (h.startsWith('Time,Type,Amount,Unit'))        return isNokycPath(name) ? 'bitbox_nokyc' : 'bitbox';
       // Sparrow, Electrum (alle Kopfzeilen-Generationen), Trezor Suite (bis 25.8 mit Semikolon), Ledger Wallet/Live
       // Semikolon nur bei Trezor (bis 25.8) — die anderen Programme schreiben nur Komma, und der Parser
       // liest sie auch nur so (Audit v1.4: sonst erkannt, aber beim Rechnen abgelehnt)
@@ -1227,7 +1302,7 @@
           hq.startsWith('oc_transaction_hash,ln_payment_hash,') || (hq.startsWith('transaction_hash,label,') && hq.endsWith(',timestamp')) ||
           hq.replace(/;/g, ',').startsWith('Timestamp,Date,Time,Type,Transaction ID,') ||
           (hq.startsWith('Operation Date,') && hq.includes(',Operation Hash,') && hq.includes(',Account Name')))
-        return lower.includes('nokyc') ? 'wallet_nokyc' : 'wallet';
+        return isNokycPath(name) ? 'wallet_nokyc' : 'wallet';
       if (h.startsWith('id,exchange_name'))             return 'btc21';
       if (h.startsWith('Transaction ID;'))              return 'bison';
       if (hLatin.startsWith('Datum;Auftrag'))           return 'swissquote';
@@ -1243,7 +1318,7 @@
       const hn = h.replace(/"/g, '').replace(/;/g, ',');
       // „nokyc“ im Namen zählt wie bei den Wallets und im CLI (sammelimport.py) — die GUI benennt die Datei
       // beim Rechnen um, ohne diese Regel landeten noKYC-Vorgänge im Finanzamt-Report (v1.7)
-      const sammel = lower.includes('nokyc') ? 'sammel_nokyc' : 'sammel';
+      const sammel = isNokycPath(name) ? 'sammel_nokyc' : 'sammel';
       if (hn.startsWith('Type,Buy Amount,Buy Currency,'))      return sammel;
       if (hn.startsWith('Type,Buy,Cur.,'))                     return sammel;
       if (hn.startsWith('Date (UTC),Integration Name,Label,')) return sammel;
@@ -1254,8 +1329,13 @@
         // 'kauf', ein Kauf-Test vorher würde jede Verkaufsdatei einfangen.
         // Der deutsche Plural fehlte bisher komplett — verkaeufe.csv und
         // Verkäufe_2024.csv wurden als noKYC-KÄUFE verbucht.
-        if (/(sale|sell|verkauf|verkäufe|verkaeufe)/.test(lower)) return 'manual_sales';
-        if (/(buy|kauf|käufe|kaeufe)/.test(lower))                return 'manual_buys';
+        // Erst der Dateiname, dann der Ordner: „Verkauf 2024/manual_buys.csv“ ist eine Kaufdatei (Audit v1.7, c-5)
+        // Nennt ein Name beides („Käufe und Verkäufe.csv“), entscheidet der Nutzer (r2c-15).
+        for (const s of [baseName(lower), lower].map(x => x.normalize('NFC'))) {
+          const verkauf = /(sale|sell|verkauf|verkäufe|verkaeufe)/.test(s);
+          const kauf = /(buy|kauf|käufe|kaeufe)/.test(s.replace(/ver(kauf|käufe|kaeufe)/g, ''));
+          if (verkauf || kauf) return verkauf && kauf ? 'manual_ambig' : verkauf ? 'manual_sales' : 'manual_buys';
+        }
         // Nichts im Namen: nicht raten. Ein falsch geratener Verkauf landete
         // sonst als noKYC-Kauf im FiFo-Pool — stumm und in beide Richtungen falsch.
         return 'manual_ambig';
@@ -1360,8 +1440,9 @@ try:
             _generate_report(transactions, engine, year, True, True, data_dir / "reports", official=year in official_years)
 except Exception as _e:
     # Abbruch als Daten zurückgeben (Audit v1.4, R3): Meldung ohne Traceback, Kennzeichen „privat“
-    # für die Diagnose, Hinweise bis zum Abbruch. ValueError ist die Meldung selbst, sonst mit Typname.
-    _msg = str(_e) if isinstance(_e, ValueError) else f"Interner Fehler ({type(_e).__name__}): {_e}"
+    # für die Diagnose, Hinweise bis zum Abbruch. ValueError und RuntimeError (fehlender Wechselkurs) sind die
+    # Meldung selbst wie in der CLI (Audit v1.7, r2c-2), sonst mit Typname.
+    _msg = str(_e) if isinstance(_e, (ValueError, RuntimeError)) and not isinstance(_e, RecursionError) else f"Interner Fehler ({type(_e).__name__}): {_e}"
     _result = json.dumps({
         "error": _msg,
         "error_private": isinstance(_e, _parsers.PrivateError),
@@ -1400,26 +1481,30 @@ _result
     /* ───────────────────────── Log ───────────────────────── */
     const logEl = document.getElementById('log');
     const LOG_MAX_LINES = 5000;   // 500 schnitt beim Sparplan-Datensatz die Zusammenfassung am Ende ab (Gerätetest v1.3)
+    let logMehr = null, logScroll = 0;
     function log(msg, cls) {
       document.getElementById('status-card').classList.remove('hidden');
       // Deckel (Parser-Audit B6): jede Zeile ist ein eigenes <div> mit Reflow — bei
       // zehntausenden Warnungen fror der Tab ein. Der Report selbst ist in Python gedeckelt.
+      // Warnungen, „Fertig“ und Fehler kommen am Ende und dürfen nicht wegfallen (Audit v1.7, c-3 und r2c-4):
+      // eigene Reserve für die ersten beiden, Fehler immer.
       const n = logEl.childElementCount;
-      if (n >= LOG_MAX_LINES) {
-        if (n === LOG_MAX_LINES) {
-          const more = document.createElement('div'); more.className = 'warn';
-          more.textContent = currentLang === 'en'
-            ? `… further log lines suppressed (limit ${LOG_MAX_LINES}). The reports list all warnings.`
-            : `… weitere Logzeilen unterdrückt (Grenze ${LOG_MAX_LINES}). Die Reports enthalten alle Warnungen.`;
-          logEl.appendChild(more);
+      if (n >= LOG_MAX_LINES + (cls === 'warn' ? 1000 : cls === 'ok' ? 1100 : 0) && cls !== 'err') {
+        if (!logMehr || !logMehr.isConnected) {
+          logMehr = document.createElement('div'); logMehr.className = 'warn'; logMehr.dataset.n = 0;
+          logEl.appendChild(logMehr);
         }
+        const weg = ++logMehr.dataset.n;
+        logMehr.textContent = currentLang === 'en'
+          ? `… log full, ${weg} more line(s) not shown.` : `… Log voll, ${weg} weitere Zeile(n) nicht gezeigt.`;
         return;
       }
       const line = document.createElement('div');
       if (cls) line.className = cls;
       line.textContent = msg;
       logEl.appendChild(line);
-      logEl.scrollTop = logEl.scrollHeight;
+      // Einmal je Bild ans Ende: je Zeile erzwänge es ein neues Layout, die Seite stand sekundenlang (r2c-5)
+      logScroll = logScroll || requestAnimationFrame(() => { logScroll = 0; logEl.scrollTop = logEl.scrollHeight; });
     }
 
     /* ───────────────────────── Pyodide (lazy, startet im Hintergrund) ───────────────────────── */
@@ -1430,6 +1515,11 @@ _result
     // Pyodide läuft im Worker (worker.js) — Load + Berechnung blockieren den Main-Thread/UI
     // nicht mehr. Der Spinner läuft dadurch ruckelfrei und signalisiert weiter „arbeitet".
     let worker = null, workerReady = null;
+    // Der nächste Versuch startet einen frischen Worker
+    function dropWorker() {
+      try { worker.terminate(); } catch (e) {}
+      worker = null; workerReady = null; srcLoaded = false;
+    }
     function ensureWorker() {
       if (!workerReady) {
         setPyLoading(true);   // Spinner zeigen, bis der Rechenkern im Worker bereit ist
@@ -1446,11 +1536,7 @@ _result
           worker.addEventListener('message', onMsg);
           worker.addEventListener('error', (ev) => { clearTimeout(timer); reject(loadErr(ev.message)); });
         });
-        workerReady.catch(() => {
-          // nächster Versuch startet einen frischen Worker
-          try { worker.terminate(); } catch (e) {}
-          worker = null; workerReady = null; srcLoaded = false;
-        });
+        workerReady.catch(dropWorker);
         workerReady.finally(() => setPyLoading(false)).catch(() => {});
         worker.postMessage({ cmd: 'init' });
       }
@@ -1463,8 +1549,17 @@ _result
       return new Promise((resolve, reject) => {
         const onMsg = (e) => {
           if (e.data.id !== id) return;
-          if (e.data.type === 'result') { cleanup(); resolve(e.data.result); }
-          else if (e.data.type === 'error') { cleanup(); reject(new Error(e.data.message)); }
+          if (e.data.type === 'result') {
+            cleanup();
+            // WASM gibt Speicher nicht zurück: nach MemoryError scheiterte auch ein kleiner Datensatz (Audit v1.7, r2c-1)
+            if (/\(MemoryError\)/.test(e.data.result.error || '')) dropWorker();
+            resolve(e.data.result);
+          }
+          else if (e.data.type === 'error') {
+            cleanup();
+            if (/MemoryError/.test(e.data.message || '')) dropWorker();     // auch beim Zusammenstellen der Reports (r3b-3)
+            reject(new Error(e.data.message));
+          }
         };
         const onErr = (ev) => { cleanup(); reject(new Error(ev.message || 'Worker-Fehler')); };
         function cleanup() { worker.removeEventListener('message', onMsg); worker.removeEventListener('error', onErr); }
@@ -1498,7 +1593,9 @@ _result
     const fileTable = document.getElementById('file-table');
     const btnRun = document.getElementById('btn-run');
 
-    function addFile(name, bytes) {
+    // `path`: Name samt ZIP, nur für die Einstufung — der Name der Datei bleibt, sonst griff der Abgleich gleicher
+    // Dateien aus „noKYC.zip“ und „noKYC (1).zip“ nicht (r3b-4)
+    function addFile(name, bytes, path = name) {
       // Namenskollision NICHT stillschweigend auflösen (SA2-05). Zwei Dateien mit
       // demselben Basisnamen (zwei Konten beim selben Broker, generische Namen wie
       // transactions.csv, oder ein ZIP mit gleichnamigen Einträgen) landeten hier
@@ -1512,7 +1609,14 @@ _result
         const old = files[existing].bytes;
         const identical = old.length === bytes.length && old.every((b, i) => b === bytes[i]);
         if (identical) {
-          // Dieselbe Datei zweimal ausgewählt — stumm verwerfen ist hier richtig
+          // Dieselbe Datei zweimal ausgewählt — stumm verwerfen ist hier richtig. Sagt erst der zweite Weg noKYC
+          // (Datei einzeln, dann noKYC.zip), gilt das, außer der Nutzer hat selbst gewählt.
+          const alt = files[existing], neu = classify(path, bytes);
+          if (!alt.chosen && TYPES[neu.type].nokyc && !TYPES[alt.type].nokyc) {
+            Object.assign(alt, neu, { path });
+            log(i18n[currentLang].logNowNokyc(name), 'warn');
+            invalidateResults();
+          }
           renderFiles();
           requestAnimationFrame(() => requestAnimationFrame(warmup));
           return;
@@ -1527,7 +1631,7 @@ _result
         log(i18n[currentLang].logNameClash(name, unique), 'warn');
         name = unique;
       }
-      const entry = { name, bytes, type: sniffType(name, bytes) };
+      const entry = { name, bytes, path, ...classify(path, bytes) };
       files.push(entry);
       invalidateResults();
       renderFiles();
@@ -1559,12 +1663,17 @@ _result
           // sie sind ein Zustand, keine Wahlmöglichkeit
           if (BLOCKING_TYPES.includes(key) && f.type !== key) continue;
           const opt = document.createElement('option');
-          opt.value = key; opt.textContent = typeLabel(key);
+          opt.value = key; opt.textContent = (key === 'nokyc_ask' ? `${typeLabel(f.ask)} — ` : '') + typeLabel(key);
           if (key === f.type) opt.selected = true;
           sel.appendChild(opt);
         }
         sel.className = BLOCKING_TYPES.includes(f.type) ? 'is-unknown' : (TYPES[f.type].nokyc ? 'is-nokyc' : '');
-        sel.onchange = () => { f.type = sel.value; invalidateResults(); renderFiles(); };
+        sel.onchange = () => {
+          // Auch nach „Käufe oder Verkäufe?“ einmal fragen; wer dann denselben Typ wählt, hat entschieden
+          const ask = f.type !== 'nokyc_ask' && asksNokyc(f.path, f.bytes, sel.value);
+          Object.assign(f, ask ? { type: 'nokyc_ask', ask: sel.value } : { type: sel.value, chosen: true });
+          invalidateResults(); renderFiles();
+        };
         tdType.appendChild(sel);
         tr.appendChild(tdType);
 
@@ -1584,9 +1693,11 @@ _result
       // Gleiches gilt für manual_ambig: Kauf oder Verkauf ist nicht entscheidbar.
       const hasUnknown = files.some(f => BLOCKING_TYPES.includes(f.type));
       btnRun.disabled = running || usable.length === 0 || demoLoading || hasUnknown;
-      document.getElementById('unknown-hint').classList.toggle('hidden', !hasUnknown);
-      // Hinweis, solange mindestens eine Wallet (BitBox, Sparrow …) als KYC eingestuft ist
-      const hasKycBitbox = files.some(f => f.type === 'bitbox' || f.type === 'wallet');
+      const asks = files.some(f => f.type === 'nokyc_ask');
+      document.getElementById('unknown-hint').classList.toggle('hidden', !files.some(f => BLOCKING_TYPES.includes(f.type) && f.type !== 'nokyc_ask'));
+      document.getElementById('ask-hint').classList.toggle('hidden', !asks);
+      // Hinweis, solange mindestens eine Wallet (BitBox, Sparrow …) oder ein Sammelimport als KYC eingestuft ist
+      const hasKycBitbox = files.some(f => ['bitbox', 'wallet', 'sammel'].includes(f.type));
       document.getElementById('nokyc-hint').classList.toggle('hidden', !hasKycBitbox);
     }
 
@@ -1656,7 +1767,7 @@ _result
 
     const MAX_FILE_BYTES = 64 * 1024 * 1024;
     const MAX_ZIP_BYTES = 256 * 1024 * 1024;
-    async function intakeFile(name, bytes) {
+    async function intakeFile(name, bytes, path = name) {
       if (bytes.length > MAX_FILE_BYTES) {
         log(i18n[currentLang].logTooLarge(name, Math.round(bytes.length / 1048576)), 'warn');
         return;
@@ -1670,13 +1781,15 @@ _result
           if (skipped.length) {
             log(i18n[currentLang].logZipShort(name, entries.length, entries.length + skipped.length), 'warn');
           }
-          for (const e of entries) await intakeFile(e.name, e.bytes);
+          // Ein ZIP „noKYC.zip“ zählt wie ein gleichnamiger Ordner (Audit v1.7, r2a-8)
+          const ordner = isNokycPath(name) ? `${name}/` : '';
+          for (const e of entries) await intakeFile(e.name, e.bytes, ordner + e.name);
         } catch (err) {
           log(err && err.message === 'zu groß' ? i18n[currentLang].logZipTooLarge(name) : i18n[currentLang].logZipFail(name), 'warn');
         }
         return;
       }
-      addFile(name, bytes);
+      addFile(name, bytes, path);
     }
 
     /* ───────────────────────── Drag & Drop ───────────────────────── */
@@ -2148,7 +2261,7 @@ _result
           error_private: lastDiag.private,
           ran: lastDiag.ran,
           warnings: lastDiag.warnings,
-          names: files.flatMap(f => [f.name, baseName(f.name)]).concat(lastDiag.names),
+          names: files.flatMap(f => [f.name, baseName(f.name), f.path]).concat(lastDiag.names),
         };
         await ensureWorker();
         const result = await runInWorker({ srcFiles: SRC_FILES, info }, 'diagnose');
@@ -2183,7 +2296,7 @@ _result
     // nie zum Senden angeboten
     function saveLog() {
       const t = i18n[currentLang];
-      downloadFile('steuertool-log-INTERN.txt', t.logFileHead + '\n\n' + logEl.innerText + '\n');
+      downloadFile('steuertool-log-INTERN.txt', t.logFileHead + '\n\n' + zeilentext(logEl) + '\n');
     }
 
     function closeBugReport() {

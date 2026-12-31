@@ -126,7 +126,7 @@ fee_asset,fee_amount,transaction_type,note,linked_transaction
 CSV, Semikolon-getrennt (mit Leerzeichen nach Semikolon), UTF-8:
 
 ```
-Transaction ID; Transaction type; Currency; Asset; Eur (amount); Asset (amount); Asset (market price); Fee; Date (UTC)
+Transaction ID; Transaction type; Currency; Asset; Eur (amount); Asset (amount); Asset (market price); Fee; Date (UTC - Coordinated Universal Time)
 ```
 
 - `Date`: Format `YYYY-MM-DD HH:MM:SS` (UTC!)
@@ -208,8 +208,8 @@ BP_OLD     Blockpit ID;Timestamp;Source Type;Source Name;Integration;Transaction
 - Quellen: CoinTracking-Importseite (`cointracking.info/import/import_csv/`), Blockpit-Hilfecenter („How to export my transactions
   as a CSV file"), veröffentlichte Beispieldateien (rotki-Testdaten: CT_EXPORT, BP_OLD, Bisq EN), Formatwissen aus BittyTax (CT_FULL,
   BP_NEW-Vorlage). Kein fremder Code.
-- **Konto = Wallet:** Spalte `Exchange` (CT) bzw. `Source Name` (Blockpit, interner Name; nicht der selbst vergebene
-  `Integration Name`) wird `source` und `wallet`; `direct=False`. Der Kontoname erscheint als „Quelle" in den Reports und
+- **Konto = Wallet:** Spalte `Exchange` (CT) bzw. `Source Name` (Blockpit, interner Name; der selbst vergebene
+  `Integration Name` nur, wenn er das Konto als noKYC ausweist oder `Source Name` leer ist) wird `source` und `wallet`; `direct=False`. Der Kontoname erscheint als „Quelle" in den Reports und
   unter „Datenquellen" im Nachweis (`parsers.aggregate_sources`). Leer/„no exchange" → `CoinTracking`/`Blockpit`.
 - **Zeit:** CT ohne Zeitzone → Europe/Berlin (Zeit der Kontoeinstellung, Annahme deutscher Nutzer); Blockpit `Date (UTC)`/`Timestamp`
   → UTC. Formen `TT.MM.JJJJ HH:MM[:SS]`, `JJJJ-MM-TT HH:MM[:SS]`, ISO mit Offset/`Z`. Schrägstrich-Daten (`5/9/2017`) → harter Fehler.
@@ -218,11 +218,13 @@ BP_OLD     Blockpit ID;Timestamp;Source Type;Source Name;Integration;Transaction
   EUR-Wert der BTC-Seite (CT_FULL `Value in EUR`, USD/CHF umgerechnet), sonst laute Warnung; Deposit → TRANSFER_IN; Withdrawal →
   TRANSFER_OUT mit Betrag **ohne** Gebühr (`fee_btc` separat — Annahme wie BitBox/21bitcoin, am echten Export prüfen);
   `Fee`/`Other Fee` in BTC → Gebührenabgang (Menge 0); BTC-Gebühr an einer Nicht-BTC-Zeile ebenso; Income/Mining/Staking/Airdrop/
-  Gift(in)/Reward/Lending mit EUR-Wert → BUY mit Hinweis „Einordnung des Zuflusses prüfen", sonst Warnung; Spend/Payment mit EUR-Wert
-  → SELL, sonst Warnung; Gift(out)/Donation → GIFT_OUT; Lost/Stolen/Margin → Warnung, Bestand bleibt; `Non-Taxable (In/Out)` →
+  Reward/Lending mit EUR-Wert → BUY mit Hinweis „Einordnung des Zuflusses prüfen", sonst Warnung; Spend/Payment mit EUR-Wert
+  → SELL, sonst Warnung; Gift(out)/Donation → GIFT_OUT; Gift(in) → immer Warnung, nicht verarbeitet
+  (Anschaffungsdaten des Schenkers gelten); Lost/Stolen/Margin → Warnung, Bestand bleibt; `Non-Taxable (In/Out)` →
   wie Deposit/Withdrawal; unbekannte Typen mit BTC → Warnung.
-- **noKYC:** Kontoname nennt Bisq/RoboSats/Hodl Hodl/Peach/AgoraDesk, oder Dateiname enthält `nokyc` (GUI-Typ „CoinTracking/Blockpit-Export
-  (noKYC)") → `no_kyc=True`.
+- **noKYC:** Kontoname nennt Bisq/RoboSats/Hodl Hodl/Peach/AgoraDesk/lnp2pbot oder „noKYC“ (`parsers.is_nokyc_account`: „Robo Sats“,
+  „Hodl-Hodl“ zählen mit, immer der volle Name, bei Blockpit beide Namensspalten), oder Dateiname enthält `nokyc` (`parsers.is_nokyc_name`, GUI-Typ
+  „CoinTracking/Blockpit-Export (noKYC)") → `no_kyc=True`. Das Log listet die Konten je Klasse.
 - **Doppelt geladene Wallet:** gleiche TX-ID in gleicher Richtung wie BitBox/Broker-Export → Warnung (`main._warn_double_loaded_wallets`).
 - Fixtures: `tests/fixtures/sammel_*.csv` (eigene Werte), Tests `tests/test_sammelimport.py`. Bewusst **nicht** in `examples/`, solange das
   Format unbestätigt ist.
@@ -270,7 +272,8 @@ date,btc_amount,eur_amount,note,kyc,wallet
 ```
 
 - `date` = `YYYY-MM-DD` (12:00 UTC), `eur_amount` = gezahlter Gesamtbetrag
-- `kyc`: `ja`/`1`/`true` → KYC-Kauf (Broker ohne Parser, im Finanzamt-Report); leer → noKYC
+- `kyc`: `ja` (auch `1`, `x`, `WAHR`; `parsers.parse_flag`) → KYC-Kauf (Broker ohne Parser, im Finanzamt-Report); leer/`nein` → noKYC,
+  Unbekanntes bricht ab
 - `wallet` (optional): eigene Wallet, an die geliefert wurde — Dateiname des BitBox-Exports
   ohne `.csv` oder ein Broker. Leer → Lieferung über den passenden Eingang automatisch.
   Unbekannter Name oder KYC-Kauf in eine noKYC-Wallet (und umgekehrt) → harter Fehler.
@@ -283,7 +286,7 @@ date,btc_amount,eur_amount,note,no_kyc,wallet
 ```
 
 - `no_kyc`: `ja` → Verkauf aus dem noKYC-Bestand (nur interner Report). **Umgekehrte
-  Polarität** zu `kyc` in `manual_buys.csv`.
+  Polarität** zu `kyc` in `manual_buys.csv`. Leer, obwohl die Notiz noKYC sagt → Abbruch (r3a-1).
 - `wallet` (optional): Wallet, aus der verkauft wurde. Leer → aus dem passenden Abgang der
   Wallet ermittelt; ohne Abgang aus Beständen ohne bekannten Verwahrort, mit Warnung.
 

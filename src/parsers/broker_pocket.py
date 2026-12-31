@@ -17,8 +17,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..models import Transaction, TxType, de_date
-from ..fx_rates import eur_rate_for_date
-from . import FileRef, warn, warn_fmt, read_rows, amount, parse_iso_datetime, LINE_KEY
+from ..fx_rates import eur_rate_for_date, take_used
+from . import FileRef, warn_fmt, read_rows, amount, parse_iso_datetime, LINE_KEY
 
 LABEL = "Pocket"
 REQUIRED = ("type", "date", "value.currency", "value.amount", "cost.currency", "cost.amount",
@@ -66,14 +66,15 @@ def parse(filepath: Path) -> list[Transaction]:
         ]
         date = _parse_date(row["date"], filename, row[LINE_KEY])
         if len(candidates) > 1:
-            warn(
-                f"{filename}: mehrere deposit-Zeilen zur exchange-Zeile "
-                f"{exchange_ts} — Zuordnung nicht eindeutig, Trade NICHT verarbeitet.", internal=False,
+            warn_fmt(
+                "{file}: mehrere deposit-Zeilen zur exchange-Zeile {ts} — Zuordnung nicht eindeutig, "
+                "Trade NICHT verarbeitet.", internal=False, file=FileRef(filename), ts=exchange_ts,
                 year=de_date(date).year,
             )
             continue
         deposit = candidates[0] if candidates else None
 
+        take_used()
         cost_currency = row.get("cost.currency", "").upper()
         if cost_currency == "BTC":
             tx = _parse_sell(row, deposit, date, filename)
@@ -87,6 +88,7 @@ def parse(filepath: Path) -> list[Transaction]:
             continue
 
         if tx:
+            tx.fx = take_used()
             transactions.append(tx)
 
     return transactions

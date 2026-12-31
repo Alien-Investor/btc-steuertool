@@ -24,6 +24,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from ..models import de_date
+
 # Länge, ab der eine Warnung gekappt wird. Die längste echte Meldung liegt bei
 # ~200 Zeichen; alles darüber stammt aus einer CSV-Zelle, nicht aus unserem Text.
 _MAX_WARNING_LEN = 400
@@ -74,6 +76,54 @@ def _sanitize(msg: str) -> str:
     return text
 
 
+# „nokyc“ im Datei- oder Ordnernamen in den üblichen Schreibweisen (Audit v1.7, a-4: „no-kyc“ galt
+# still als KYC; r2a-8: jedes Trennzeichen, „nicht-kyc“, „kyc-frei“). Dieselbe Regel steht in
+# web/index.html (NOKYC_RE, DOUBLE_NO_RE). „ohne noKYC“ heißt KYC (r3a-9).
+_SEP = r"(?:%20|[^a-z0-9äöüß])*"
+_NOKYC_NAME = re.compile(
+    rf"nokyc|(?<![a-zäöüß])(?:non?|not|nicht|keine?|ohne|without|zero){_SEP}kyc"
+    r"|kyc(?:%20|[^a-z0-9äöüß,;])*(?:frei|free|nein|los|less)(?:e[mnrs]?)?(?![a-zäöüß])|kyc *[:=] *no(?![a-zäöüß]|\.? *\d)",
+    re.IGNORECASE)
+_DOUBLE_NO = re.compile(
+    r"(?<![a-zäöüß])(?:not|nicht|keine?|ohne|without)(?:%20|[ _.-])*non?(?:%20|[ _.-])*kyc", re.IGNORECASE)
+
+
+def is_nokyc_name(name: str) -> bool:
+    return bool(_NOKYC_NAME.search(_DOUBLE_NO.sub(" ", unicodedata.normalize("NFC", name))))
+
+
+# Trennzeichen nur an der Wortgrenze der Namen: „Kraken bis Q3 2024“ ist nicht Bisq (r3b-1)
+_NOKYC_PLATFORM = re.compile(r"bisq(?!uit)|(?<!im)peach(?!tree)|robo[^a-z0-9]*sats|hodl[^a-z0-9]*hodl"
+                             r"|agora[^a-z0-9]*desk|lnp2p[^a-z0-9]*bot")
+
+
+def is_nokyc_account(name: str) -> bool:
+    """Name nennt eine Plattform ohne KYC („Robo Sats“, „Hodl-Hodl“) oder selbst „noKYC“ (Audit v1.7,
+    r2a-1). Immer den vollen Namen prüfen, nie den gekürzten (r2a-2). Für Konten und Ordner; andere
+    Wörter mit demselben Anfang (Bisquit, Peachtree) zählen nicht (r3a-9)."""
+    return is_nokyc_name(name or "") or bool(_NOKYC_PLATFORM.search(_sanitize(name or "").lower()))
+
+
+def parse_flag(row: dict, column: str, *, label: str) -> bool | None:
+    """Ja/Nein-Spalte der manuellen Tabellen; None = leer. Unbekanntes bricht ab: „WAHR“ (deutsches Excel)
+    oder „j“ zählte still als Nein, der noKYC-Verkauf stand dann im Steuerreport (r3a, Audit v1.7)."""
+    value = (row.get(column) or "").strip().lower()
+    if value in ("-", "–", "—"):        # in Tabellen üblich für leer, wie in den Betragsspalten (r4b-8)
+        return None
+    if value in ("ja", "j", "1", "true", "wahr", "yes", "y", "x"):
+        return True
+    if value in ("nein", "n", "0", "false", "falsch", "no"):
+        return False
+    if value:
+        raise ValueError(f"{label} Zeile {row[LINE_KEY]}: Spalte {column} — erlaubt sind nur „ja“ oder „nein“, gelesen: '{value}'.")
+    return None
+
+
+# Datei mit Zeilen, aber ohne Vorgang (main._parse_file; der Sammelimport zählt je Klasse, r3a-5)
+NO_TX_TEXT = ("{label}: {file} enthält {n} Datenzeile(n), aber keine davon ergab eine Transaktion — "
+              "bitte prüfen, ob das die richtige Datei ist (Exportformat, Zeitraum).")
+
+
 class PrivateError(ValueError):
     """Abbruch, dessen Meldung private Angaben tragen kann: aus einer Datei, die noKYC sein kann
     (bitbox/nokyc, wallets/nokyc, Bisq, Sammelimport noKYC, manual_*.csv, transfer_zuordnung.csv)
@@ -117,16 +167,31 @@ class ParserWarning:
 
     `year` grenzt eine Warnung auf ein Steuerjahr ein; None heißt „betrifft
     alle Jahre" (Datei-Ebene, z.B. eine nicht geladene Datei).
+
+    `txs` sind die Vorgänge der Datei, um die es geht: Der Steuernachweis zeigt die
+    Warnung nur, wenn einer davon bis zum Ende des Jahres liegt und seine Quelle beteiligt
+    ist (`concerns`; Audit v1.7, a-3 und r2a-10). Als Vorgänge
+    statt als Namen, weil Ledger-Konten erst nach dem Einlesen benannt werden.
+
+    `log_only`: harmloser Hinweis (andere Kryptowährung übersprungen), nur fürs Log.
+    Als interne Warnung erzeugte er bei reinen KYC-Daten ein `nokyc_intern` (a-8).
     """
 
-    __slots__ = ("msg", "internal", "msg_public", "year")
+    __slots__ = ("msg", "internal", "msg_public", "year", "txs", "log_only")
 
     def __init__(self, msg: str, internal: bool = False,
-                 msg_public: str | None = None, year: int | None = None) -> None:
+                 msg_public: str | None = None, year: int | None = None,
+                 txs=None, log_only: bool = False) -> None:
         self.msg = msg
         self.internal = internal
         self.msg_public = msg if msg_public is None else msg_public
         self.year = year
+        self.txs = txs
+        self.log_only = log_only
+
+    def concerns(self, sources: set[str], year: int) -> bool:
+        """Ohne Vorgänge (z. B. nicht geladene Datei) betrifft die Warnung jeden Nachweis."""
+        return not self.txs or any(t.source in sources and de_date(t.date).year <= year for t in self.txs)
 
     def __str__(self) -> str:
         return self.msg_public
@@ -174,8 +239,8 @@ dst_candidates: list = []
 # Dateien gemeinsam (main._number_ledger_accounts).
 ledger_keys: dict[int, tuple[str, str]] = {}
 # Ledger-Dateien ohne xpub-Spalte (Schlüssel = Kontoname): gleichnamige Konten zweier Geräte wären
-# nicht zu trennen → Hinweis, sobald es mehr als eine solche Datei gibt (Audit v1.4, R3)
-ledger_noxpub: list[tuple[str, bool]] = []
+# nicht zu trennen → Hinweis, sobald es mehr als eine solche Datei gibt (Audit v1.4, R3). Je Datei: Vorgänge, Klasse
+ledger_noxpub: list[tuple[list, bool]] = []
 # Private Namen, die die Parser beim Einlesen sehen (Wallet-Dateinamen, Ledger-Konten, Sammelimport-
 # Konten) — nur für die Schwärzung der Diagnose, auch wenn der Lauf vor dem Ende abbricht (Audit R5-B1)
 seen_names: set[str] = set()
@@ -207,6 +272,9 @@ def _cell(value) -> str:
     return text if len(text) <= _MAX_CELL_LEN else text[: _MAX_CELL_LEN - 1] + "…"
 
 
+cell = _cell     # für Meldungen, die ein Erzeuger selbst zusammensetzt (warn_both)
+
+
 def make_warning(msg: str, *, internal: bool, year: int | None = None) -> ParserWarning:
     """Sanitisierte ParserWarning für Erzeuger außerhalb der Parser (H3).
 
@@ -217,7 +285,8 @@ def make_warning(msg: str, *, internal: bool, year: int | None = None) -> Parser
     return ParserWarning(_sanitize(msg), internal, year=year)
 
 
-def warn_fmt(template: str, *, internal: bool, year: int | None = None, **values) -> None:
+def warn_fmt(template: str, *, internal: bool, year: int | None = None, txs=None,
+             log_only: bool = False, **values) -> None:
     """Wie warn(), aber FileRef-Werte werden im offiziellen Kanal neutralisiert.
 
     Die Vorlage wird zweimal gefüllt: einmal mit den echten Werten (interner
@@ -225,7 +294,9 @@ def warn_fmt(template: str, *, internal: bool, year: int | None = None, **values
     was kein FileRef ist, bleibt in beiden Fassungen identisch — unsere eigenen
     Textbausteine werden also nie angetastet.
     """
-    _append_warning(make_warning_fmt(template, internal=internal, year=year, **values))
+    w = make_warning_fmt(template, internal=internal or log_only, year=year, **values)
+    w.txs, w.log_only = txs, log_only
+    _append_warning(w)
 
 
 def make_warning_fmt(template: str, *, internal: bool, year: int | None = None,

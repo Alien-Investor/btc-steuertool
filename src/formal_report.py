@@ -10,7 +10,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .models import Transaction, SellResult, Lot, de_date, own_wallet
-from .tax_report import _freigrenze
+from .tax_report import _freigrenze, long_term_proceeds_lines, LONG_TERM_PROCEEDS_SINCE
 from .wallet_report import label as wallet_label, move_table, disposal_moves
 from . import btc_prices, fx_rates, parsers
 
@@ -97,6 +97,12 @@ def generate_tax_free_proof(
             involved.update((m.lot_source, m.lot_wallet))
     for r in path_moves:
         involved.update((r.src, r.dst))
+
+    # Hinweise zu einer ganzen Datei nur, wenn sie beteiligt ist (Audit v1.7, a-3); vollständig
+    # stehen sie im Steuerreport. Ohne Vorgänge (nicht geladene Datei) bleibt der Hinweis stehen,
+    # ebenso alle, wenn einem Abgang Anschaffungsdaten fehlen: jede Datei kann die Lücke verursachen (r2b-3).
+    if all(sr.is_fully_covered for sr in disposals):
+        warnings = [w for w in (warnings or []) if not hasattr(w, "concerns") or w.concerns(involved, year)]
 
     lines = []
     W = 76
@@ -223,26 +229,28 @@ def generate_tax_free_proof(
     # leer, ist matches nicht leer, aber zu kurz — all() über die vorhandenen Lots
     # bescheinigt dann eine Haltedauer, die für die fehlende Menge nie berechnet
     # wurde (und all() über eine leere Liste ist ohnehin True).
-    uncovered_sells = [sr for sr in sells_in_year if not sr.is_fully_covered]
-    uncovered_btc: Decimal = sum((sr.unmatched_btc for sr in uncovered_sells), Decimal("0"))
     # Gebühren zählen mit: eine Gebühr aus einem jungen Lot ist eine steuerbare
-    # Veräußerung, auch wenn alle "richtigen" Verkäufe steuerfrei waren.
-    uncovered_fees = [sr for sr in fees_in_year if not sr.is_fully_covered]
+    # Veräußerung, auch wenn alle "richtigen" Verkäufe steuerfrei waren. Dieselbe
+    # Menge ohne Zuordnung wie im Steuerreport (r2b-1).
     all_disposals = sells_in_year + fees_in_year
+    uncovered = [sr for sr in all_disposals if not sr.is_fully_covered]
+    uncovered_btc: Decimal = sum((sr.unmatched_btc for sr in uncovered), Decimal("0"))
     all_matches_tax_free = (
         bool(all_disposals)
-        and not uncovered_sells
-        and not uncovered_fees
+        and not uncovered
         and all(m.is_tax_free for sr in all_disposals for m in sr.matches)
     )
 
-    if uncovered_sells:
+    if uncovered:
         para(
-            f"ACHTUNG: Bei {len(uncovered_sells)} Veräußerung(en) konnte die veräußerte "
+            f"ACHTUNG: Bei {len(uncovered)} Veräußerung(en)"
+            f"{' (Verkäufe und Gebührenanteile)' if fees_in_year else ''} konnte die veräußerte "
             f"Menge nicht (vollständig) einem Anschaffungsgeschäft zugeordnet werden. "
             f"Ohne Zuordnung bleiben insgesamt {_btc(uncovered_btc)}. Haltedauer und "
             f"Steuerfreiheit sind für diese Menge NICHT nachgewiesen. Dieser Nachweis "
-            f"ist insoweit unvollständig — bitte fehlende Anschaffungsdaten ergänzen."
+            f"ist insoweit unvollständig — bitte fehlende Anschaffungsdaten ergänzen. "
+            f"Überträge, die ohne Anschaffungsdaten ankamen, nennt der Steuerreport des "
+            f"jeweiligen Jahres, soweit einer erstellt wurde."
         )
         blank()
 
@@ -269,7 +277,9 @@ def generate_tax_free_proof(
         blank()
         lines.append(f"  Steuerpflichtiger Gewinn {year}:    {_eur(total_taxable)}")
         lines.append(f"  Steuerfreier Gewinn {year}:         {_eur(total_free)}")
-        lines.append(f"  In Anlage SO anzugeben:           NEIN (kein steuerpflichtiger Vorgang,")
+        # ab 2026 sind dort auch steuerfreie Veräußerungspreise gefragt (Zeile 49, unten)
+        label = "Gewinn in Anlage SO anzugeben:   " if year >= LONG_TERM_PROCEEDS_SINCE else "In Anlage SO anzugeben:          "
+        lines.append(f"  {label} NEIN (kein steuerpflichtiger Vorgang,")
         lines.append(f"                                    sofern keine weiteren privaten")
         lines.append(f"                                    Veräußerungsgeschäfte vorliegen)")
     else:
@@ -277,6 +287,11 @@ def generate_tax_free_proof(
         lines.append(f"  Steuerfreier Gewinn {year}:         {_eur(total_free)}")
 
     blank()
+
+    for line in long_term_proceeds_lines(year, all_disposals, _eur):
+        lines.append(line)
+    if all_disposals and year >= LONG_TERM_PROCEEDS_SINCE:
+        blank()
 
     # =========================================================
     # DETAILNACHWEIS JEDER VERÄUSSERUNG
@@ -475,8 +490,8 @@ def generate_tax_free_proof(
             "Anschaffungsdatum eingereiht. Aufgeführt sind die Umbuchungen, über die "
             "die oben ausgewiesenen veräußerten bzw. unentgeltlich übertragenen Einheiten "
             "in die abgebende Wallet gelangt sind, auch über mehrere Stationen und aus "
-            "früheren Jahren. Die Spalte "
-            "Anschaffung nennt die Anschaffungstage der übertragenen Einheiten, die "
+            "früheren Jahren. Die Spalte Menge nennt nur diese Einheiten, nicht den "
+            "gesamten Übertrag, die Spalte Anschaffung ihre Anschaffungstage, die "
             "Spalte Zuordnung, woran Abgang und Eingang einander zugeordnet wurden."
         )
         blank()
@@ -608,17 +623,18 @@ def generate_tax_free_proof(
     # Konten aus dem Sammelimport (CoinTracking/Blockpit): Kontoname + Herkunft des Exports
     for src in sorted(s for s in sources if s in parsers.aggregate_sources):
         lines.append(f"    - {src} ({parsers.aggregate_sources[src]})")
-    # Umrechnung gilt für den ganzen Lauf (auch Lots aus Vorjahren können in CHF/USD
-    # gekauft sein), genannt aber nur, wenn eine beteiligte Quelle umrechnet
-    fx_sources = {"swissquote", "pocket"} | set(parsers.aggregate_sources)
-    fx_involved = bool(sources & fx_sources)
-    if fx_rates.used_table and fx_involved:
+    # Kursquelle nur für die ausgewiesenen Vorgänge (Abgang und Kauf der abgegebenen Lots).
+    # Bis v1.6 galt sie für den ganzen Lauf und verriet dadurch einen noKYC-Kauf in
+    # Fremdwährung (Audit v1.7, a-1)
+    fx_kinds = set().union(*(sr.sell_tx.fx for sr in disposals),
+                           *(m.lot_fx for sr in disposals for m in sr.matches))
+    if "ezb" in fx_kinds:
         lines.extend(textwrap.wrap(
             f"- Fremdwährung in EUR umgerechnet: {fx_rates.SOURCE_LABEL}, letzter "
-            f"veröffentlichter Kurs am oder vor dem Kauftag (Datenstand "
+            f"veröffentlichter Kurs am oder vor dem Tag des Vorgangs (Datenstand "
             f"{fx_rates.table_range()[1].strftime('%d.%m.%Y')})",
             width=W, initial_indent="    ", subsequent_indent="      "))
-    if fx_rates.used_override and fx_involved:
+    if "manuell" in fx_kinds:
         # Manuelle Kurse offenlegen — sonst nennt der Nachweis nur die EZB, obwohl Kurse vom Nutzer stammen
         lines.extend(textwrap.wrap(
             "- Fremdwährung in EUR umgerechnet: teils manuell erfasste Kurse (fx_cache.json)",

@@ -14,9 +14,9 @@ Format (UTF-8, Komma-getrennt, Spalte kyc optional):
 - btc_amount: BTC gekauft (positiv)
 - eur_amount: EUR bezahlt (Gesamtbetrag inkl. Gebühren)
 - note: Freitext (z.B. Quelle, Trade-ID)
-- kyc: "ja"/"1"/"true" → Kauf bei einem KYC-Broker ohne eigenen Parser:
+- kyc: "ja" → Kauf bei einem KYC-Broker ohne eigenen Parser:
   landet im KYC-FiFo-Pool und erscheint im offiziellen Finanzamt-Report.
-  Leer oder fehlend → noKYC (Standard, nur im internen Report).
+  Leer, fehlend oder "nein" → noKYC (Standard, nur im internen Report).
 - wallet (optional): eigene Wallet, an die geliefert wurde — Dateiname des
   BitBox-Exports ohne .csv (z.B. wallet1) oder ein Broker. Dann liegt das Lot
   von Anfang an dort (walletbezogenes FiFo, BMF Rn. 62). Leer → die Lieferung
@@ -32,7 +32,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..models import Transaction, TxType
-from . import validate_header, read_rows, amount, LINE_KEY
+from . import validate_header, read_rows, amount, parse_flag, is_nokyc_account, warn_fmt, LINE_KEY
 
 LABEL = "manual_buys.csv"
 _KNOWN_COLUMNS = {"date", "btc_amount", "eur_amount", "note", "kyc", "wallet"}
@@ -51,6 +51,11 @@ def parse(filepath: Path) -> list[Transaction]:
         tx = _parse_row(row, row[LINE_KEY])
         if tx is not None:
             transactions.append(tx)
+            if not tx.no_kyc and is_nokyc_account(row.get("note", "")):
+                # „kyc“ und „no_kyc“ werden leicht verwechselt (Audit v1.7, r4a-5)
+                warn_fmt("manual_buys.csv Zeile {line}: Die Notiz nennt noKYC oder eine noKYC-Plattform, die Spalte kyc sagt aber ja. "
+                         "Der Kauf zählt als KYC und steht im Steuerreport. Falls das nicht stimmt, die Spalte kyc leer lassen.",
+                         internal=True, line=row[LINE_KEY])
     return transactions
 
 
@@ -80,7 +85,7 @@ def _parse_row(row: dict, line: int) -> Transaction | None:
     note = row.get("note", "") or "Manueller Kauf"
     eur_price_per_btc = eur_amount / btc_amount if btc_amount else Decimal("0")
     # Spalte kyc=ja → KYC-Kauf (Broker ohne eigenen Parser); Standard bleibt noKYC
-    kyc = row.get("kyc", "").lower() in ("ja", "1", "true", "yes", "x")
+    kyc = parse_flag(row, "kyc", label=LABEL)
 
     return Transaction(
         date=date,

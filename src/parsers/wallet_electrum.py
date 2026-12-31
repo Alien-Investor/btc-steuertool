@@ -90,7 +90,7 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
             if alt is not None:
                 dst_candidates.append((tx, alt))
 
-    emit_stats(stats, label=LABEL, filename=filename, no_kyc=no_kyc)
+    emit_stats(stats, label=LABEL, filename=filename, no_kyc=no_kyc, txs=txs)
     extra = " Zeiten ohne Zeitzone (Electrum schreibt die Ortszeit des Rechners) als deutsche Ortszeit gelesen."
     if fee_col is None:
         extra += " Sehr altes Exportformat ohne Gebührenspalte."

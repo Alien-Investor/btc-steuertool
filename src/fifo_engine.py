@@ -94,6 +94,8 @@ class FifoEngine:
         self.parked: list[tuple] = []
         # Eingänge ohne Abgang: (Transaktion, Lots, die aus „extern" kamen)
         self.pulled: list[tuple] = []
+        # Laufende Nummer je Umbuchung (id(Link) bzw. id(Transaktion)) — Lot.path
+        self.move_no: dict[int, int] = {}
         # Unterwegs: Lots, die die Quelle beim Abgang verlassen haben und beim
         # Eingang in der Ziel-Wallet ankommen (id(Link) → (Link, Lots))
         self._transit: dict[int, tuple] = {}
@@ -107,7 +109,7 @@ class FifoEngine:
         # gelieferten Kaufs, nicht das älteste beim Anbieter
         self._lot_of: dict[int, Lot] = {}
         # Töpfe ohne bekannten Verwahrort — siehe _untracked_wallets()
-        self._untracked: set[str] = {EXTERN_WALLET}
+        self._untracked: set[tuple[bool, str]] = {(nk, EXTERN_WALLET) for nk in (False, True)}
 
     # Bei identischem Zeitstempel zuerst Käufe, dann Verkäufe. manual_buys /
     # manual_sales stempeln beide exakt 12:00 UTC — ohne diesen Tiebreak liefe
@@ -133,17 +135,18 @@ class FifoEngine:
     def _untracked_lots(self, no_kyc: bool) -> list[tuple[list[Lot], Lot]]:
         """Lots einer Klasse ohne bekannten Verwahrort, nach Anschaffungsdatum."""
         pairs = [(pot, lot) for (cls, w), pot in self.pots.items()
-                 if cls == no_kyc and w in self._untracked for lot in pot]
+                 if cls == no_kyc and (cls, w) in self._untracked for lot in pot]
         return sorted(pairs, key=lambda p: _lot_key(p[1]))
 
     @staticmethod
-    def _untracked_wallets(transactions: list[Transaction]) -> set[str]:
-        """Töpfe, deren Bestand an keinem eingelesenen Ort liegt: „extern" (Abgänge
+    def _untracked_wallets(transactions: list[Transaction]) -> set[tuple[bool, str]]:
+        """Je Klasse (r3a-7) die Töpfe, deren Bestand an keinem eingelesenen Ort liegt: „extern" (Abgänge
         ohne Eingang) und die Anbieter direkter Käufe ohne eigene Wallet-Angabe
         (Pocket, Bisq, manual — deren Lots dort nur liegen, wenn keine Lieferung
         zugeordnet werden konnte). Eingelesene Wallets und Broker-Konten sind
         vollständig: jeder Abgang daraus steht im Export."""
-        return {EXTERN_WALLET} | {t.wallet for t in transactions
+        return {(nk, EXTERN_WALLET) for nk in (False, True)} | {
+            (t.no_kyc, t.wallet) for t in transactions
                                   if t.direct and t.type == TxType.BUY and t.wallet == t.source}
 
     # ── Ablauf ──
@@ -260,6 +263,7 @@ class FifoEngine:
             tx_id=tx.tx_id,
             no_kyc=tx.no_kyc,
             wallet=self._wallet(tx.wallet),
+            fx=tx.fx,
         )
         self._lot_of[id(tx)] = lot
         insort(self._pot(tx.no_kyc, tx.wallet), lot, key=_lot_key)
@@ -281,12 +285,17 @@ class FifoEngine:
                 remaining = ZERO
         return taken, remaining
 
-    def _transfer(self, no_kyc: bool, src: str, dst: str, quantity: Decimal,
-                  first: Lot | None = None) -> tuple[list[Lot], Decimal]:
-        """Bewegt `quantity` BTC FiFo von src nach dst. `first`: dieses Lot
-        zuerst (Lieferung eines bestimmten Kaufs), nur der Rest FiFo."""
-        taken, missing = self._take_from(self._pot(no_kyc, src), quantity, first)
-        target = self._pot(no_kyc, dst)
+    def _mark_move(self, obj, lots: list[Lot]) -> None:
+        """Trägt die Umbuchung `obj` (Link oder Transaktion) in den Weg der Lots ein."""
+        no = self.move_no.setdefault(id(obj), len(self.move_no) + 1)
+        for lot in lots:
+            lot.path = (lot.path, no)
+
+    def _transfer(self, tx: Transaction, src: str, dst: str, quantity: Decimal) -> tuple[list[Lot], Decimal]:
+        """Bewegt `quantity` BTC FiFo von src nach dst (Umbuchung ohne Gegenstück: `tx`)."""
+        taken, missing = self._take_from(self._pot(tx.no_kyc, src), quantity)
+        self._mark_move(tx, taken)
+        target = self._pot(tx.no_kyc, dst)
         for lot in taken:
             lot.wallet = dst
             insort(target, lot, key=_lot_key)
@@ -308,6 +317,7 @@ class FifoEngine:
         taken, missing = self._take_from(self._pot(g.no_kyc, g.wallet), link.btc_amount, first=own)
         for lot in taken:
             lot.wallet = self._wallet(t.wallet)     # unterwegs gehört es schon der Ziel-Wallet
+        self._mark_move(link, taken)
         self._transit[id(link)] = (link, taken)
         if missing > 0:
             what = "Lieferung des Kaufs" if link.kind == LinkKind.LIEFERUNG else "Übertrag"
@@ -334,7 +344,7 @@ class FifoEngine:
         Gemeldet hat das schon transfer_matching."""
         residual = giver_residual(tx, moved)
         if residual > 0:
-            taken, _ = self._transfer(tx.no_kyc, tx.wallet, EXTERN_WALLET, residual)
+            taken, _ = self._transfer(tx, tx.wallet, EXTERN_WALLET, residual)
             self.parked.append((tx, [replace(l) for l in taken]))
 
     def _pull_orphan(self, tx: Transaction) -> None:
@@ -366,7 +376,7 @@ class FifoEngine:
             ))
             self.pulled.append((tx, [], tx.btc_amount))
             return
-        taken, missing = self._transfer(tx.no_kyc, EXTERN_WALLET, tx.wallet, tx.btc_amount)
+        taken, missing = self._transfer(tx, EXTERN_WALLET, tx.wallet, tx.btc_amount)
         self.pulled.append((tx, [replace(l) for l in taken], missing))
 
     # ── Abgänge ──
@@ -481,6 +491,8 @@ class FifoEngine:
                 holding_days=holding_days,
                 is_tax_free=_is_tax_free(lot.purchase_date, tx.date),
                 lot_wallet=lot.wallet,
+                lot_path=lot.path,
+                lot_fx=lot.fx,
             ))
 
         if remaining > ZERO:

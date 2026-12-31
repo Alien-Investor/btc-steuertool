@@ -45,6 +45,9 @@ keystore.properties
 .env
 .env.*
 
+# Zwischendateien von publish-zapstore.sh (bleiben nur nach einem harten Abbruch liegen)
+.zapstore-lauf.*
+
 # Guide-Screenshots (web/shot-guide.py), Ziel ist die Website
 web/guide-shots/
 

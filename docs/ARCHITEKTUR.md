@@ -63,5 +63,6 @@ class Transaction:
     note: str
     no_kyc: bool              # noKYC-Bestand (nur interne Dateien)
     wallet: str               # FiFo-Topf; leer → source. ANY_WALLET "*" = manual_sales ohne Wallet
+    fx: frozenset             # benutzte Wechselkurs-Quellen: "ezb", "manuell" (leer = EUR)
     direct: bool              # Anbieter ohne Bestand (Pocket, Bisq, manual): liefert an / verkauft aus eigener Wallet
 ```

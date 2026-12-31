@@ -24,8 +24,9 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..models import Transaction, de_date
-from . import read_rows, parse_amount, parse_iso_datetime, warn_fmt, FileRef, LINE_KEY, _sanitize, ledger_keys, ledger_noxpub, seen_names
-from .wallet_export import Stats, delta_tx, emit_stats, warn_unconfirmed_format
+from . import read_rows, parse_amount, parse_iso_datetime, warn_fmt, FileRef, LINE_KEY, _sanitize, ledger_keys, ledger_noxpub, seen_names, \
+    PrivateError, is_nokyc_account
+from .wallet_export import Stats, delta_tx, emit_stats, is_bitcoin, warn_unconfirmed_format
 
 LABEL = "Ledger Wallet"
 REQUIRED = ("Operation Date", "Currency Ticker", "Operation Type", "Operation Amount", "Operation Fees",
@@ -51,8 +52,9 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
     filename = filepath.name
     rows, header = read_rows(filepath, label=LABEL, required=REQUIRED)
     key_col = "Account xpub" if "Account xpub" in header else ("Account id" if "Account id" in header else None)
+    txs: list[Transaction] = []
     if key_col is None:
-        ledger_noxpub.append((filename, no_kyc))
+        ledger_noxpub.append((txs, no_kyc))
 
     stats = Stats()
     # Gleichnamige Konten („Bitcoin 1“ auf zwei Geräten) unterscheidet der xpub. Die Nummerierung
@@ -64,8 +66,17 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
     failed = 0
     for row in rows:
         line = row[LINE_KEY]
+        name = _sanitize(row["Account Name"]).strip() or "Bitcoin"
+        seen_names.add(name)
+        if not no_kyc and is_bitcoin(row["Currency Ticker"]) and is_nokyc_account(name):
+            # Ein Export mit KYC- und noKYC-Konten: das noKYC-Konto stünde im Steuerreport (Audit v1.7, r3a-2).
+            # Vor Status und Typ: auch eine nur gezählte Zeile änderte sonst den Hinweis im Steuerreport (r4a-6)
+            raise PrivateError(
+                f"{LABEL} {filename}: Das Konto „{name}“ nennt noKYC oder eine noKYC-Plattform, die Datei zählt aber als KYC. "
+                f"Bitte in Ledger Wallet die Konten getrennt exportieren und die noKYC-Datei als noKYC laden "
+                f"(CLI: wallets/nokyc/), oder das Konto umbenennen, wenn es KYC ist.")
         if row["Currency Ticker"].upper() != "BTC":
-            stats.add("other_coin", None)
+            stats.other_coin(row["Currency Ticker"])
             continue
         status = row.get("Status", "").lower()
         if status == "failed":
@@ -80,8 +91,6 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
             key = (typ, de_date(date).year)
             unknown[key] = unknown.get(key, 0) + 1
             continue
-        name = _sanitize(row["Account Name"]).strip() or "Bitcoin"
-        seen_names.add(name)
         key = _account_key(row, key_col) or name
         if not row["Operation Hash"]:
             raise ValueError(f"{LABEL} {filename} Zeile {line}: Operation Hash fehlt — ohne ihn lassen sich "
@@ -104,7 +113,6 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
                 raise ValueError(f"{LABEL} {filename} Zeile {line}: negative Gebühr '{row['Operation Fees']}'.")
         g["date"] = min(g["date"], date)
 
-    txs: list[Transaction] = []
     for key, txid in order:
         g = groups[(key, txid)]
         tx = delta_tx(date=g["date"], delta=g["net"], fee=g["fee"], label="", tx_id=txid,
@@ -117,9 +125,9 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
         warn_fmt("{file}: {n} BTC-Zeile(n) mit unbekanntem Typ '{typ}' nicht verarbeitet.",
                  internal=no_kyc, year=year, file=FileRef(filename, "ein Ledger-Export"), n=n, typ=typ)
     if failed:
-        warn_fmt("{file}: {n} fehlgeschlagene Operation(en) übersprungen.", internal=True,
+        warn_fmt("{file}: {n} fehlgeschlagene Operation(en) übersprungen.", internal=no_kyc, log_only=not no_kyc,
                  file=FileRef(filename, "ein Ledger-Export"), n=failed)
-    emit_stats(stats, label=LABEL, filename=filename, no_kyc=no_kyc)
+    emit_stats(stats, label=LABEL, filename=filename, no_kyc=no_kyc, txs=txs)
     accounts = len({k for k, _ in order})
     warn_unconfirmed_format(
         filename, "Ledger Wallet/Ledger Live", txs, no_kyc=no_kyc,

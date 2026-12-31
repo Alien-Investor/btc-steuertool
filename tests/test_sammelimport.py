@@ -207,8 +207,11 @@ class Loader(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_loader_picks_up_all_name_patterns_and_reports_run(self):
-        shutil.copy(FX / "sammel_ct_import.csv", self.data / "Broker" / "cointracking_2024.csv")
-        shutil.copy(FX / "sammel_blockpit_new.csv", self.data / "Broker" / "Blockpit-Export.csv")
+        # Andere Uhrzeit: derselbe Kauf steht in examples/Broker/bisq.csv, das wäre eine doppelt geladene Quelle (r4a-1)
+        (self.data / "Broker" / "cointracking_2024.csv").write_text(
+            (FX / "sammel_ct_import.csv").read_text(encoding="utf-8").replace("14:22:10", "16:22:10"), encoding="utf-8")
+        (self.data / "Broker" / "Blockpit-Export.csv").write_text(
+            (FX / "sammel_blockpit_new.csv").read_text(encoding="utf-8").replace("13:22:10", "15:22:10"), encoding="utf-8")
         txs = load(self.data)
         sources = {t.source for t in txs}
         self.assertIn("Kraken", sources)
@@ -218,7 +221,8 @@ class Loader(unittest.TestCase):
         self.assertIn("Kraken (CoinTracking-Importformat)", nachweis)
         self.assertIn("Bitpanda (CoinTracking-Importformat)", nachweis)
         self.assertNotIn("cointracking_2024.csv", nachweis)    # Dateiname nur intern, auch in Zeilenwarnungen
-        self.assertIn("Sammelimport-Datei, Zeile", nachweis)
+        self.assertIn("Sammelimport-Datei: ", nachweis)       # Zeilennummer nur intern (Audit v1.7, r2a-7)
+        self.assertNotIn("Sammelimport-Datei, Zeile", nachweis)
         report = (reports / "steuerreport_2024.txt").read_text(encoding="utf-8")
         self.assertIn("noch nicht an einem echten Export", report)
         self.assertIn("Sammelimport-Datei", report)
@@ -239,7 +243,7 @@ class Loader(unittest.TestCase):
         wallet = (self.data / "bitbox" / "wallet1.csv")
         txid = wallet.read_text(encoding="utf-8").splitlines()[1].split(",")[7]
         fixture = (FX / "sammel_blockpit_new.csv").read_text(encoding="utf-8").replace(
-            "d2d2000000000000000000000000000000000000000000000000000000000002", txid)
+            "d2d2000000000000000000000000000000000000000000000000000000000002", txid).replace("13:22:10", "15:22:10")
         (self.data / "Broker" / "blockpit.csv").write_text(fixture, encoding="utf-8")
         load(self.data)
         msgs = [w.full for w in parsers.parser_warnings]

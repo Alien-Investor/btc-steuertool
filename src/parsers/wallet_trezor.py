@@ -74,7 +74,7 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
             raise ValueError(f"{LABEL} {filename} Zeile {line}: Einheit '{row['Amount unit']}' statt BTC — "
                              f"Exportformat geändert? Bitte melden.")
         if unit and unit != "BTC":
-            stats.add("other_coin", None)
+            stats.other_coin(unit)
             continue
         if typ not in ("RECV", "SENT", "SELF", "FAILED"):
             key = (typ, de_date(date).year)
@@ -149,7 +149,7 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
         warn_fmt("{file}: {n} gesendete(r) Output(s) im Jahr {jahr} an eine eigene Empfangsadresse dieses Kontos — "
                  "als Abgang mitgezählt; bitte prüfen, ob der Betrag das Konto wirklich verlassen hat.",
                  internal=no_kyc, year=year, jahr=year, file=FileRef(filename, "ein Trezor-Suite-Export"), n=n)
-    emit_stats(stats, label=LABEL, filename=filename, no_kyc=no_kyc)
+    emit_stats(stats, label=LABEL, filename=filename, no_kyc=no_kyc, txs=txs)
     warn_unconfirmed_format(
         filename, "Trezor Suite", txs, no_kyc=no_kyc,
         extra=" CoinJoin-/Payjoin-Transaktionen (Typ JOINT) fehlen im Suite-Export, ein aktiver Suchfilter kürzt ihn.")

@@ -28,8 +28,9 @@ description: |
     a wallet of its own. On transfers between your own wallets, purchase date and cost travel along (the letter does not spell this out;
     the evidence document discloses the reading). One-year holding period counted by calendar date (§§ 187, 188 BGB), tax-free and taxable per lot
   - Transfers are matched automatically (transaction ID, otherwise amount and time); unmatched outgoing transfers are reported, never
-    silently booked as sales. Internal wallet check report with real wallet names, never part of the documents for the tax office
-  - Exemption limit applied automatically (600 EUR up to 2023, 1,000 EUR from 2024)
+    silently booked as sales. Internal wallet check report with real wallet names, not included in the tax evidence or the tax report
+  - Exemption limit applied automatically (600 EUR up to 2023, 1,000 EUR from 2024); from tax year 2026 the reports also state the
+    total sale prices of bitcoin held for more than one year (form Anlage SO 2026, line 49)
   - Supported sources: BitBox wallets, 21bitcoin, Bison, Swissquote, Strike, Pocket, Bisq 1 (German or English interface), plus manual
     buys/sells as CSV. Other exchanges via a CoinTracking or Blockpit export (every account in it becomes a wallet of its own; these
     formats are derived from the documentation and not yet confirmed against real exports, the report says so). Wallet exports
@@ -39,10 +40,12 @@ description: |
     instead of silently missing from the report. Every file is checked for its required columns before reading: a renamed column
     stops the run with file, line and column instead of silently dropping data; a byte-order mark (e.g. after saving in Excel) is read correctly
   - Network fees paid in bitcoin are treated as a disposal of the fee amount at the daily closing price; gifts and donations
-    (marked in the BitBox note) leave your holdings without counting as a sale
+    (marked in the BitBox note or in the Sparrow, Electrum or Trezor Suite label) leave your holdings without counting as a sale
   - noKYC purchases (Bisq, manual buys not marked as KYC, noKYC wallets) are kept strictly apart: separate FiFo pool and a separate internal
-    report, never part of the documents for the tax office
-  - Output: tax report, formal tax evidence document, buys/sells as CSV — saved through the Android save dialog
+    report, not included in the tax evidence or the tax report. That report checks the exemption limit for KYC and noKYC gains
+    together and tells you whether they belong in your tax return
+  - Output: formal tax evidence document (only what concerns the tax year), tax report (the overview of all KYC transactions, in case the tax
+    office requests documents), buys/sells as CSV — saved through the Android save dialog
   - Bug report with an optional diagnosis: detected file types and the messages of the last calculation, without file names,
     amounts, exact dates, addresses or wallet names (years and line numbers remain); you see it in full before sending. The full
     log can be saved for yourself

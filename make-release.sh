@@ -201,6 +201,10 @@ tag_github
 CL="$(git show "$TC:CHANGELOG.md")" || { echo "FEHLER: CHANGELOG.md in $TAG nicht lesbar"; exit 1; }
 CHANGES=$(awk -v v="v${NAME}" '$1=="##" && $2==v {f=1;next} f && $1=="##" {exit} f{print}' <<<"$CL")
 [ -n "$CHANGES" ] || { echo "FEHLER: CHANGELOG.md in $TAG hat keinen Abschnitt „## v${NAME}“"; exit 1; }
+# Der Kopf trägt ein Datum: „in Arbeit“ hieße, der Abschnitt ist nicht fertig (Audit v1.7, c-6; publish-zapstore.sh prüft dasselbe).
+# Genau ein Kopf je Version: der Schnitt oben nähme einen zweiten Abschnitt mit in die Notiz (r2c-9).
+KOPF=$(awk -v v="v${NAME}" '$1=="##" && $2==v {print}' <<<"$CL")
+[[ "$KOPF" =~ ^"## v${NAME} — "[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "FEHLER: Im CHANGELOG muss genau ein Kopf „## v${NAME} — JJJJ-MM-TT“ stehen, gefunden: „${KOPF:0:120}“"; exit 1; }
 # Der Schnitt endet an der nächsten Zeile mit „##“ als erstem Feld — das muss die nächste Versionsüberschrift in Spalte 0 sein oder das Dateiende
 # (v1.6, Pass r2c-3): ein eingerücktes oder verschachteltes „## “ (eingerückter Code, Listenpunkt, Zitat) beendete ihn sonst still mitten im Abschnitt.
 ENDE=$(awk -v v="v${NAME}" '$1=="##" && $2==v {f=1;next} f && $1=="##" {print; e=1; exit} END{if (!e) print "EOF"}' <<<"$CL")

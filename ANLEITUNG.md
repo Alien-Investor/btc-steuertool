@@ -144,7 +144,7 @@ reports/
 └── verkaeufe_2025.csv        ← Verkäufe mit FiFo-Details (für Excel)
 ```
 
-**Wichtig:** `nokyc_intern_YYYY.txt` wird nur erzeugt wenn du Bisq-/noKYC-Daten hast.
+**Wichtig:** `nokyc_intern_YYYY.txt` wird nur erzeugt, wenn du Bisq-/noKYC-Daten hast oder es einen Hinweis dazu gibt.
 Sie ist für deine eigene Buchführung und gehört nicht in die Belegkette des offiziellen
 Nachweises. Steuerpflichtige Gewinne aus noKYC-Verkäufen stehen dort und zählen für die
 Steuererklärung trotzdem mit (siehe „Zur Rechtslage“ im Abschnitt noKYC-Käufe).
@@ -184,6 +184,13 @@ Bundeszentralamt für Steuern aber von Krypto-Dienstleistern in der EU die Jahre
 Käufe und Verkäufe, auch der steuerfreien (Kryptowerte-Steuertransparenzgesetz). Der Nachweis
 erklärt, warum diese Verkäufe nicht in der Anlage SO stehen, bevor das Finanzamt danach fragt.
 
+**Ausnahme ab dem Steuerjahr 2026 (Anlage SO, Zeile 49):** Das Formular fragt nach der Summe der
+Veräußerungspreise von Kryptowerten, die du länger als ein Jahr gehalten hast. Im Vordruck steht dazu
+„Nur bei Eintragungen in den Zeilen 44 bis 48“ (gegebenenfalls „0“). Die ELSTER-Hilfe bittet ohne diese
+Bedingung darum, zur Vermeidung von Rückfragen. Steuerreport und Steuernachweis nennen die Summe für die
+KYC-Bitcoin. Hast du auch noKYC-Bitcoin verkauft, zählt die gemeinsame Summe in `nokyc_intern_JAHR.txt`.
+Andere Kryptowerte musst du dazurechnen.
+
 ### Was nicht beigelegt wird
 
 Genauso wichtig wie die richtigen Unterlagen: zu wissen, was nicht in die Belegkette gehört.
@@ -221,7 +228,8 @@ Einfach die neue CSV-Datei in den richtigen Ordner legen:
 - Pocket-Export → `Broker/` (Dateiname muss mit `Pocket` beginnen)
 - Bisq-Export → `Broker/` (Dateiname muss mit `bisq` beginnen, z.B. `bisq.csv`)
 - CoinTracking- oder Blockpit-Export → `Broker/` (Dateiname beginnt mit `cointracking`, `blockpit` oder `sammelimport`;
-  mit `nokyc` im Namen gilt alles darin als noKYC). Jedes Konto in der Datei wird eine eigene Wallet. Diese Formate sind
+  mit `nokyc` im Namen gilt alles darin als noKYC, sonst nur Konten, deren Name „noKYC“ sagt oder Bisq, RoboSats, Hodl Hodl, Peach,
+  AgoraDesk oder lnp2pbot nennt; die Ausgabe listet die Konten beider Klassen). Jedes Konto in der Datei wird eine eigene Wallet. Diese Formate sind
   noch nicht an echten Exporten bestätigt — der Report zeigt eine Warnung, bitte Beträge, Gebühren und Zeitzone prüfen.
   Eine Wallet nie doppelt laden (Sammelimport und eigener Export).
 
@@ -368,7 +376,8 @@ date,btc_amount,eur_amount,note,no_kyc,wallet
 - `btc_amount`: verkaufte BTC-Menge ohne Netzwerkgebühr, nicht gerundet (sonst findet das Tool den Abgang nicht)
 - `eur_amount`: erhaltener EUR-Betrag (netto, ohne zusätzliche Gebühren)
 - `note`: Freitext zur eigenen Dokumentation
-- `no_kyc`: `ja` → Verkauf stammt aus dem noKYC-Bestand (siehe unten). Leer = normaler Verkauf.
+- `no_kyc`: `ja` → Verkauf stammt aus dem noKYC-Bestand (siehe unten). Leer oder `nein` = normaler Verkauf.
+  Sagt die Notiz noKYC, darf die Spalte nicht leer sein, sonst bricht die Berechnung ab.
 - `wallet` (optional): Wallet, aus der verkauft wurde, oder ein eingelesener Broker (z.B. `21bitcoin`).
   Leer → das Tool nimmt den passenden Abgang einer Wallet; gibt es keinen, warnt es und bedient den Verkauf nur aus Beständen
   ohne bekannten Verwahrort.
@@ -397,6 +406,7 @@ aufbewahrt werden.
 Anlage SO (Sonstige Einkünfte) angegeben werden.
 
 **Steuerfreier Gewinn** — muss nicht angegeben werden (Veräußerung nach mehr als einem Jahr).
+Ab 2026 können aber die Veräußerungspreise dieser Verkäufe gefragt sein, siehe Zeile 49 weiter oben.
 
 **Freigrenze** — Liegt der Gesamtgewinn aus privaten Veräußerungsgeschäften eines Jahres
 unter 600 EUR (bis 2023) bzw. unter 1.000 EUR (ab 2024), bleibt er steuerfrei

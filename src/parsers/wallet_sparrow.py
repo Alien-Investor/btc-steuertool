@@ -87,7 +87,7 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
             if alt is not None:
                 dst_candidates.append((tx, alt))
 
-    emit_stats(stats, label=LABEL, filename=filename, no_kyc=no_kyc)
+    emit_stats(stats, label=LABEL, filename=filename, no_kyc=no_kyc, txs=txs)
     extra = ""
     if guessed:
         extra += f" Einheit aus der Schreibweise abgeleitet: {unit} (vor 2.5.5)."

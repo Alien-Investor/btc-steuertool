@@ -469,6 +469,39 @@ def _balance_check(case, engine, txs):
                 case.assertLessEqual(m.lot_purchase_date, r.sell_tx.date)
     for link, lots in engine.moves:                                     # nie über die Klassengrenze
         case.assertTrue(all(l.no_kyc == link.giver.no_kyc for l in lots))
+    if engine.mode == "wallet":
+        _path_check(case, engine, disposals, txs)
+
+
+def _path_check(case, engine, disposals, txs):
+    """Weg jedes verbrauchten Lots lückenlos: beginnt in der Wallet des Kaufs, jede Station
+    schließt an die vorige an, die letzte endet in der abgebenden Wallet (Audit v1.7, b-1)."""
+    from src.wallet_report import disposal_moves, move_rows, way
+    rows = {r.no: r for r in move_rows(engine) if r.no}
+    starts = {}
+    for t in txs:
+        if t.type == BUY:
+            starts.setdefault((t.date, t.source, t.no_kyc), set()).add(t.wallet)
+    needed = {}
+    for r in disposals:
+        for m in r.matches:
+            at_ = None
+            for no in reversed(list(way(m.lot_path))):
+                row = rows[no]
+                if at_ is None:
+                    case.assertIn(row.src, starts[(m.lot_purchase_date, m.lot_source, r.sell_tx.no_kyc)])
+                else:
+                    case.assertEqual(row.src, at_)
+                at_ = row.dst
+                needed[no] = needed.get(no, D("0")) + m.btc_used
+            if at_ is not None:
+                case.assertEqual(at_, m.lot_wallet)
+            else:
+                case.assertIn(m.lot_wallet, starts.get((m.lot_purchase_date, m.lot_source, r.sell_tx.no_kyc), {m.lot_wallet}))
+    shown = disposal_moves(list(rows.values()), disposals)
+    case.assertEqual({r.no: r.btc_amount for r in shown}, needed)
+    for r in shown:                                                     # nie mehr, als umgebucht wurde
+        case.assertLessEqual(r.btc_amount, rows[r.no].covered)
 
 
 class BalanceTest(unittest.TestCase):
@@ -772,30 +805,21 @@ class SlimProofTest(unittest.TestCase):
         self.assertIn("VERBLEIBENDE BTC-BESTÄNDE", text)
 
     def test_disposal_moves_chain(self):
-        from types import SimpleNamespace as NS
-        from src.models import Lot
-        from src.wallet_report import MoveRow, disposal_moves
-        t0 = datetime(2024, 1, 1, tzinfo=timezone.utc)
-        k1 = datetime(2022, 1, 1, tzinfo=timezone.utc)
-        k2 = datetime(2023, 1, 1, tzinfo=timezone.utc)
-
-        def lot(when, source):
-            return Lot(when, D("0.1"), D("1"), source, "")
-
-        def move(days, src, dst, lots):
-            return MoveRow(t0 + timedelta(days=days), src, dst, D("0.1"), lots, "betrag", None, False)
-
-        rows = [
-            move(0, "a", "b", [lot(k1, "a")]),            # erste Station
-            move(1, "x", "b", [lot(k2, "x")]),            # anderes Lot → fällt weg
-            move(2, "b", "c", [lot(k1, "a")]),            # zweite Station
-            move(9, "z", "c", [lot(k1, "a")]),            # nach dem Verkauf → fällt weg
-        ]
-        sale = NS(sell_tx=NS(date=t0 + timedelta(days=5)),
-                  matches=[NS(lot_wallet="c", lot_purchase_date=k1, lot_source="a")])
-        kept = disposal_moves(rows, [sale])
-        self.assertEqual([(r.src, r.dst) for r in kept], [("a", "b"), ("b", "c")])
-        self.assertEqual(disposal_moves(rows, []), [])
+        # a → b → c; das Lot k1 kommt über beide Stationen, k2 bleibt in b
+        k1, k2 = at(2022, 1, 1), at(2023, 1, 1)
+        txs = [tx_at(k1, BUY, "0.3", "strike", eur="300"), tx_at(k2, BUY, "0.2", "bison", eur="200"),
+               tx_at(at(2024, 1, 1), OUT, "0.3", "strike"), tx_at(at(2024, 1, 1, 13), IN, "0.3", "bitbox:b"),
+               tx_at(at(2024, 1, 5), OUT, "0.2", "bison"), tx_at(at(2024, 1, 5, 13), IN, "0.2", "bitbox:b"),
+               tx_at(at(2024, 1, 9), OUT, "0.4", "bitbox:b"), tx_at(at(2024, 1, 9, 13), IN, "0.4", "21bitcoin"),
+               tx_at(at(2024, 2, 1), SELL, "0.1", "21bitcoin", eur="150"),
+               tx_at(at(2024, 3, 1), OUT, "0.25", "21bitcoin"), tx_at(at(2024, 3, 1, 13), IN, "0.25", "bitbox:b")]
+        from src.wallet_report import disposal_moves, move_rows
+        e = run(txs)
+        kept = disposal_moves(move_rows(e), e.sell_results)
+        # nur der Weg der verkauften 0,1 BTC, mit deren Menge und Anschaffungstag — nicht 0,3 bzw. 0,4
+        self.assertEqual([(r.src, r.dst, r.btc_amount, [l.purchase_date for l in r.lots]) for r in kept],
+                         [("strike", "bitbox:b", D("0.1"), [k1]), ("bitbox:b", "21bitcoin", D("0.1"), [k1])])
+        self.assertEqual(disposal_moves(move_rows(e), []), [])
 
 
 class NoKycFreigrenzeTest(unittest.TestCase):
