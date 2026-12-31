@@ -50,7 +50,7 @@ Abbildung auf das Transaktionsmodell (nur BTC; Zeilen ohne BTC-Bezug werden übe
   Lost/Stolen/Margin … (BTC)      Warnung, nicht verarbeitet (Bestand bleibt rechnerisch bestehen)
 
 noKYC: Konten, deren Name eine noKYC-Plattform nennt (Bisq, RoboSats, Hodl Hodl, Peach,
-AgoraDesk), oder eine Datei mit „nokyc" im Namen (auch „no-kyc", „no kyc") → no_kyc=True (nur interner Report).
+AgoraDesk, lnp2pbot, RetoSwap/Haveno, Mostro, Vexl), oder eine Datei mit „nokyc" im Namen (auch „no-kyc", „no kyc") → no_kyc=True (nur interner Report).
 Der Kontoname erscheint als „Quelle" in den Reports — in CoinTracking/Blockpit vergebene
 Namen also neutral halten.
 """

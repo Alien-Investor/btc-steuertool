@@ -381,7 +381,7 @@ def _number_ledger_accounts(txs) -> None:
         if len(files) < 2 or (internal and len(files) == len(kyc_files)):
             continue
         parsers.warn_fmt(
-            "Ledger: {n} Exporte ohne Spalte „Account xpub“ — gleichnamige Konten verschiedener Geräte lassen "
+            "Ledger: {n} Exporte ohne „Account xpub“ — gleichnamige Konten verschiedener Geräte lassen "
             "sich darin nicht unterscheiden und gelten als eine Wallet. Bitte mit einer aktuellen Ledger-Version "
             "neu exportieren.", internal=internal, n=len(files), txs=[t for f in files for t in f])
     keyed = [(t, parsers.ledger_keys[id(t)]) for t in txs if id(t) in parsers.ledger_keys]
@@ -399,6 +399,15 @@ def _number_ledger_accounts(txs) -> None:
             f"Vermutlich umbenannt — bitte nur den aktuellen Export verwenden, sonst zählt der Bestand doppelt. "
             f"Berechnung abgebrochen."
         )
+    for nk in (False, True):
+        for name, keys in sorted(keys_of[nk].items()):
+            if name in keys and len(keys) > 1:      # Name als Ersatzschlüssel neben einem echten xpub (Hermes 31.12.2026)
+                parsers.warn_fmt(
+                    "Ledger: Ein Konto{konto} steht unter demselben Namen in einem Export mit und in einem ohne „Account xpub“ und "
+                    "zählt deshalb als mehrere Wallets. Ist es dasselbe Konto, bitte neu exportieren und den alten Export "
+                    "entfernen, sonst fehlen Anschaffungsdaten oder der Bestand zählt doppelt.",
+                    internal=nk, konto=parsers.FileRef(f" „{name}“", ""),
+                    txs=[t for t, (n, _) in keyed if n == name and t.no_kyc == nk])
     final: dict[str, str] = {}
     for nk in (False, True):
         given = set(final.values())      # Namen der KYC-Konten

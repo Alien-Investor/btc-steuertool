@@ -34,7 +34,7 @@ PRIVATE_TEXT = "Meldung enthält private Angaben (Details nur im lokalen Log)."
 
 _CLASS_WORDS = re.compile(
     r"nokyc|(?:keine?|nicht|not|ohne|non|without|no)[^a-z0-9]*kyc|kyc[^a-z0-9]*(?:frei|free|los|nein)|p2p|coinjoin|"
-    r"bisq|bsq|robosats|hodl\s*hodl|peach|agoradesk|lnp2p|bargeld|kaution|deposit|angebotstyp|offer\s*type|"
+    r"bisq|bsq|robosats|hodl\s*hodl|peach|agoradesk|lnp2p|reto\s*swap|haveno|mostro|vexl|bargeld|kaution|deposit|angebotstyp|offer\s*type|"
     r"handels-id|abweichung(?!en melden)|deviation",      # Bisq-Spalte, nicht der eigene Formathinweis (r2c-13)
     re.IGNORECASE)
 

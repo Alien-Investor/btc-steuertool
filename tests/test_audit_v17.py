@@ -490,7 +490,7 @@ class RoundTwoPrivacyTest(unittest.TestCase):
         row = "2024-02-01T10:00:00.000Z,Confirmed,BTC,IN,0.001,0,{},{}\n"
         docs = self._same({"wallets/nokyc/l3.csv": head + row.format("h3", "C")},
                           {"wallets/l1.csv": head + row.format("h1", "A"), "wallets/l2.csv": head + row.format("h2", "B")})
-        self.assertIn("Ledger: 2 Exporte ohne Spalte", " ".join(docs["steuerreport_2024.txt"].split()))
+        self.assertIn("Ledger: 2 Exporte ohne „Account xpub“", " ".join(docs["steuerreport_2024.txt"].split()))
 
     def test_ledger_numbers_do_not_depend_on_nokyc_accounts(self):
         row = "2024-0{}-01T10:00:00.000Z,Confirmed,BTC,IN,0.001,0,{},{},{},EUR,0,0\n"
@@ -1037,6 +1037,38 @@ class CliMessageTest(unittest.TestCase):
             self.assertNotIn("Traceback", res.stderr)
             self.assertIn("fx_cache.json", res.stderr)
             self.assertNotIn("Pocket_2023.csv", res.stderr)
+
+
+
+class HermesTest(unittest.TestCase):
+    """Gegenprobe vom 31.12.2026 (Kimi K3, GLM 5.3)."""
+    HLN = HLE.replace(",Account xpub", "")
+    LED = "{d}T10:00:00.000Z,Confirmed,BTC,{t},{a},0.0001,{h},Bitcoin 1{x},EUR,0,0\n"
+    HINT = "in einem Export mit und in einem ohne"
+
+    def led(self, d, t, a, h, x=""):
+        return self.LED.format(d=d, t=t, a=a, h=h, x=x)
+
+    def test_more_platforms_without_kyc(self):
+        for name in ("RetoSwap", "Reto Swap", "haveno-reto", "Mostro P2P", "Vexl"):
+            self.assertTrue(parsers.is_nokyc_account(name), name)
+        for name in ("Reto Mueller", "Kraken Swap", "Paxful"):      # Paxful verlangte KYC
+            self.assertFalse(parsers.is_nokyc_account(name), name)
+
+    def test_ledger_account_with_and_without_xpub(self):
+        old = self.HLN + self.led("2024-02-01", "IN", "0.05", "h1")
+        new = HLE + self.led("2024-03-01", "IN", "0.03", "h2", ",xpub1") + self.led("2024-06-01", "OUT", "0.06", "h3", ",xpub1")
+        docs = {n: " ".join(t.split()) for n, t in reports({"wallets/alt.csv": old, "wallets/neu.csv": new}).items()}
+        self.assertIn(self.HINT, docs["steuerreport_2024.txt"])
+        self.assertNotIn("Bitcoin 1", docs["steuerreport_2024.txt"])
+        # Gleicher Name in der anderen Klasse ist kein Fall dafür und verrät sich nicht im Steuerreport
+        only = " ".join(reports({"wallets/neu.csv": new, "wallets/nokyc/alt.csv": old})["steuerreport_2024.txt"].split())
+        self.assertNotIn(self.HINT, only)
+
+    def test_ledger_empty_xpub_column_counts_as_missing(self):
+        out = self.led("2024-06-01", "OUT", "0.01", "h{0}", ",")
+        files = {f"wallets/{i}.csv": HLE + self.led("2024-02-01", "IN", "0.05", f"g{i}", ",") + out.format(i) for i in (1, 2)}
+        self.assertIn("2 Exporte ohne „Account xpub“", " ".join(reports(files)["steuerreport_2024.txt"].split()))
 
 
 if __name__ == "__main__":

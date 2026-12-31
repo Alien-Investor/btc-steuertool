@@ -222,7 +222,7 @@ BP_OLD     Blockpit ID;Timestamp;Source Type;Source Name;Integration;Transaction
   → SELL, sonst Warnung; Gift(out)/Donation → GIFT_OUT; Gift(in) → immer Warnung, nicht verarbeitet
   (Anschaffungsdaten des Schenkers gelten); Lost/Stolen/Margin → Warnung, Bestand bleibt; `Non-Taxable (In/Out)` →
   wie Deposit/Withdrawal; unbekannte Typen mit BTC → Warnung.
-- **noKYC:** Kontoname nennt Bisq/RoboSats/Hodl Hodl/Peach/AgoraDesk/lnp2pbot oder „noKYC“ (`parsers.is_nokyc_account`: „Robo Sats“,
+- **noKYC:** Kontoname nennt Bisq/RoboSats/Hodl Hodl/Peach/AgoraDesk/lnp2pbot/RetoSwap/Haveno/Mostro/Vexl oder „noKYC“ (`parsers.is_nokyc_account`: „Robo Sats“,
   „Hodl-Hodl“ zählen mit, immer der volle Name, bei Blockpit beide Namensspalten), oder Dateiname enthält `nokyc` (`parsers.is_nokyc_name`, GUI-Typ
   „CoinTracking/Blockpit-Export (noKYC)") → `no_kyc=True`. Das Log listet die Konten je Klasse.
 - **Doppelt geladene Wallet:** gleiche TX-ID in gleicher Richtung wie BitBox/Broker-Export → Warnung (`main._warn_double_loaded_wallets`).

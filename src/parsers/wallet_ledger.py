@@ -53,9 +53,7 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
     rows, header = read_rows(filepath, label=LABEL, required=REQUIRED)
     key_col = "Account xpub" if "Account xpub" in header else ("Account id" if "Account id" in header else None)
     txs: list[Transaction] = []
-    if key_col is None:
-        ledger_noxpub.append((txs, no_kyc))
-
+    keyless = key_col is None
     stats = Stats()
     # Gleichnamige Konten („Bitcoin 1“ auf zwei Geräten) unterscheidet der xpub. Die Nummerierung
     # „Bitcoin 1 (2)“ vergibt der Loader über ALLE Ledger-Dateien gemeinsam (main._number_ledger_accounts);
@@ -91,7 +89,9 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
             key = (typ, de_date(date).year)
             unknown[key] = unknown.get(key, 0) + 1
             continue
-        key = _account_key(row, key_col) or name
+        key = _account_key(row, key_col)
+        if not key:
+            key, keyless = name, True      # auch bei vorhandener, aber leerer Spalte (Hermes 31.12.2026)
         if not row["Operation Hash"]:
             raise ValueError(f"{LABEL} {filename} Zeile {line}: Operation Hash fehlt — ohne ihn lassen sich "
                              f"Selbstüberweisungen und Überträge nicht erkennen.")
@@ -121,6 +121,8 @@ def parse(filepath: Path, *, no_kyc: bool) -> list[Transaction]:
             ledger_keys[id(tx)] = (g["name"], key)
             txs.append(tx)
 
+    if keyless:
+        ledger_noxpub.append((txs, no_kyc))
     for (typ, year), n in sorted(unknown.items(), key=lambda kv: (kv[0][1] or 0, kv[0][0])):
         warn_fmt("{file}: {n} BTC-Zeile(n) mit unbekanntem Typ '{typ}' nicht verarbeitet.",
                  internal=no_kyc, year=year, file=FileRef(filename, "ein Ledger-Export"), n=n, typ=typ)

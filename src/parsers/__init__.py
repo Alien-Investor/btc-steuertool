@@ -94,7 +94,7 @@ def is_nokyc_name(name: str) -> bool:
 
 # Trennzeichen nur an der Wortgrenze der Namen: „Kraken bis Q3 2024“ ist nicht Bisq (r3b-1)
 _NOKYC_PLATFORM = re.compile(r"bisq(?!uit)|(?<!im)peach(?!tree)|robo[^a-z0-9]*sats|hodl[^a-z0-9]*hodl"
-                             r"|agora[^a-z0-9]*desk|lnp2p[^a-z0-9]*bot")
+                             r"|agora[^a-z0-9]*desk|lnp2p[^a-z0-9]*bot|reto[^a-z0-9]*swap|haveno|mostro|vexl")
 
 
 def is_nokyc_account(name: str) -> bool:

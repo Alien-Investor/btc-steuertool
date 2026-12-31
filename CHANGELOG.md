@@ -52,7 +52,7 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
 - **noKYC-Konten in CoinTracking- und Blockpit-Dateien:** Ein Konto, dessen Name „noKYC“ oder „ohne KYC“ enthält oder eine Plattform
   anders schreibt („Robo Sats“, „Hodl-Hodl“), zählt jetzt als noKYC. Vorher stand es mit Namen und Beträgen im Steuerreport und im
   Steuernachweis, dort auch in Jahren ohne Abgang. Bisq, RoboSats und Hodl Hodl in der üblichen Schreibweise erkannte die App schon, bei
-  Blockpit aber nicht im selbst vergebenen Kontonamen. Das Log nennt jetzt die Konten mit übernommenen Bitcoin-Vorgängen, getrennt nach KYC
+  Blockpit aber nicht im selbst vergebenen Kontonamen. Neu erkannt werden RetoSwap (Haveno), Mostro und Vexl. Das Log nennt jetzt die Konten mit übernommenen Bitcoin-Vorgängen, getrennt nach KYC
   und noKYC. Hast du solche Dateien mit v1.6 oder früher ausgewertet, erstelle die Reports neu und vergleiche sie.
 - **Rückfrage, wo „noKYC“ steht, die Datei aber als KYC zählt:** Die App und die Web-Version sperren jetzt die Berechnung und fragen nach,
   wenn der Name eines Broker-Exports (21bitcoin, Bison, Swissquote, Strike, Pocket) noKYC sagt, ebenso, wenn der Name einer Verkaufstabelle
@@ -72,6 +72,8 @@ Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die dens
   (doppelte Zeilen in Sammeldateien, Ledger-Exporte ohne `Account xpub`), oder die Nummern der Ledger-Wallets waren vertauscht. Heißt ein
   KYC-Konto wie ein noKYC-Konto, kann sich deshalb die Nummer in Namen wie „Bitcoin 1 (2)“ ändern. Nennst du so einen Namen in einer
   eigenen Tabelle, prüfe ihn.
+- **Ledger-Konto mit und ohne `Account xpub`:** Steht ein Konto unter demselben Namen in einem Export mit und in einem ohne diese Angabe,
+  zählt es als zwei Wallets. Darauf weist jetzt eine Meldung hin, vorher geschah das still.
 - **Fehlende Anschaffungsdaten bei Gebühren:** Steuerreport und Steuernachweis weisen jetzt auch dann mit „ACHTUNG“ darauf hin, wenn nur zu
   einer in Bitcoin bezahlten Gebühr der Kauf fehlt, und nennen dieselbe Menge.
 - **Weniger fremde Hinweise im Steuernachweis:** Dass ein Dateiformat noch nicht an einem echten Export bestätigt ist, dass eine Datei

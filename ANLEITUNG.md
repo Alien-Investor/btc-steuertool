@@ -229,7 +229,7 @@ Einfach die neue CSV-Datei in den richtigen Ordner legen:
 - Bisq-Export → `Broker/` (Dateiname muss mit `bisq` beginnen, z.B. `bisq.csv`)
 - CoinTracking- oder Blockpit-Export → `Broker/` (Dateiname beginnt mit `cointracking`, `blockpit` oder `sammelimport`;
   mit `nokyc` im Namen gilt alles darin als noKYC, sonst nur Konten, deren Name „noKYC“ sagt oder Bisq, RoboSats, Hodl Hodl, Peach,
-  AgoraDesk oder lnp2pbot nennt; die Ausgabe listet die Konten beider Klassen). Jedes Konto in der Datei wird eine eigene Wallet. Diese Formate sind
+  AgoraDesk, lnp2pbot, RetoSwap (Haveno), Mostro oder Vexl nennt; die Ausgabe listet die Konten beider Klassen). Jedes Konto in der Datei wird eine eigene Wallet. Diese Formate sind
   noch nicht an echten Exporten bestätigt — der Report zeigt eine Warnung, bitte Beträge, Gebühren und Zeitzone prüfen.
   Eine Wallet nie doppelt laden (Sammelimport und eigener Export).
 
