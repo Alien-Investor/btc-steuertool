@@ -3,7 +3,7 @@
 Das CLI und die Web-Version haben keine eigenen Versionen; sie laufen immer auf dem Stand von `main`.
 Dieses Änderungsprotokoll gilt für die App-Fassungen (Flatpak + APK), die denselben Rechenkern enthalten.
 
-## v1.7 — in Arbeit
+## v1.7 — 2027-01-01
 - **Kurstabellen bis 31.12.2026:** BTC/EUR-Tagesschlusskurse (Bitstamp) für in BTC bezahlte Gebühren und EZB-Referenzkurse für USD und
   CHF, beide vorher bis 06.11.2026. Damit decken sie das ganze Steuerjahr 2026 ab. In BTC bezahlte Gebühren vom 07.11. bis 31.12.2026
   werden jetzt bewertet statt als „nicht ermittelt“ gemeldet. Käufe und Verkäufe in USD oder CHF aus dieser Zeit (z. B. Swissquote,

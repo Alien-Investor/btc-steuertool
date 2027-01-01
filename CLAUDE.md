@@ -154,13 +154,10 @@ Brücke nur `SaveFile` (Android-Speichern-Dialog), Weiche `DROID` in `web/index.
 
 ## Release (Flatpak + APK gemeinsam, seit v1.0 am 02.10.2026)
 
-**Stand:** v1.6 (Kurstabellen bis 06.11.2026, Bug-Dialog, Härtungen aus Alien Pass v1.23; Electron 44.7.2) veröffentlicht 07.11.2026: Tag `v1.6` = `e22e3da`,
-GitHub, Download-Seite, Zap Store `@1.6` (Relay geprüft), Web, Website (DE/EN); 1.5 vom Server gelöscht. Gerätetest APK und Flatpak je 20/20 Reports byte-gleich zur CLI (großer Datensatz `gross/`).
-Trockenproben der Release-Sperre jetzt `bash ~/security-audit-skill/btc-steuertool-public/run-4/sperre/alle.sh` (datumsunabhängig, Version im Pfad).
-Tutorial-Video v1.6 `QhgFL80ktZI` (07.11.2026) ist auf `steuertool-guide.html` eingebettet, die Seite ist jetzt die schlanke Video-Seite (das „?“-Handbuch
-bleibt die einzige ausführliche Textquelle). Handbuch-Durchgang DE/EN mit Faktencheck am 16.12.2026 erledigt; offen sind nur noch zwei Website-Punkte
-(`youtube-videos-automatik/btc-steuertool-guide/_befunde_handbuch.md`). Im Januar v1.7 mit den Kurstabellen bis 31.12. Schlanker Steuernachweis, gemeinsame Freigrenze in `nokyc_intern`
-und Pocket-Kurs nach deutschem Kalendertag sind seit 27.11.2026 fertig (CHANGELOG „v1.7 — in Arbeit“, Datum beim Release setzen).
+**Stand:** v1.7 (Kurstabellen bis 31.12.2026, schlanker Steuernachweis, Zeile 49 der Anlage SO, strengere noKYC-Erkennung; Electron 44.7.2), Release 01.01.2027,
+Tag `v1.7`. Gerätetest je Release mit dem großen Datensatz `gross/`, APK und Flatpak byte-gleich zur CLI.
+Trockenproben der Release-Sperre: `bash ~/security-audit-skill/btc-steuertool-public/run-4/sperre/alle.sh` (datumsunabhängig, Version im Pfad).
+Tutorial-Video (Stand v1.6, `QhgFL80ktZI`) steht auf `steuertool-guide.html`, einer schlanken Video-Seite. Das „?“-Handbuch ist die einzige ausführliche Textquelle.
 **Vorgemerkte Querfunde aus Schwester-Audits stehen NUR in der lokalen `QUERFUNDE.md` (gitignoriert).** Diese CLAUDE.md ist öffentlich (GitHub) — offene Schwächen des Release-Wegs gehören nie hierher.
 Nächster Desktop-Neubau gemeinsam mit Alien Pass, Alien Notes und Sachwert-Tresor auf Electron 46 im Februar 2027, spätestens 2027-02-28
 (Electron 44 EOL 2027-03-02, vorläufig; Entscheidung Nutzer 09.11.2026, im Security-Monitor vorgemerkt).
