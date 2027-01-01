@@ -156,7 +156,7 @@ Brücke nur `SaveFile` (Android-Speichern-Dialog), Weiche `DROID` in `web/index.
 
 **Stand:** v1.7 (Kurstabellen bis 31.12.2026, schlanker Steuernachweis, Zeile 49 der Anlage SO, strengere noKYC-Erkennung; Electron 44.7.2), Release 01.01.2027,
 Tag `v1.7`. Gerätetest je Release mit dem großen Datensatz `gross/`, APK und Flatpak byte-gleich zur CLI.
-Trockenproben der Release-Sperre: `bash ~/security-audit-skill/btc-steuertool-public/run-4/sperre/alle.sh` (datumsunabhängig, Version im Pfad).
+Trockenproben der Release-Sperre: `bash ~/security-audit-skill/btc-steuertool-public/run-5/sperre/alle.sh` (Kopie für v1.7, Version im Pfad).
 Tutorial-Video (Stand v1.6, `QhgFL80ktZI`) steht auf `steuertool-guide.html`, einer schlanken Video-Seite. Das „?“-Handbuch ist die einzige ausführliche Textquelle.
 **Vorgemerkte Querfunde aus Schwester-Audits stehen NUR in der lokalen `QUERFUNDE.md` (gitignoriert).** Diese CLAUDE.md ist öffentlich (GitHub) — offene Schwächen des Release-Wegs gehören nie hierher.
 Nächster Desktop-Neubau gemeinsam mit Alien Pass, Alien Notes und Sachwert-Tresor auf Electron 46 im Februar 2027, spätestens 2027-02-28

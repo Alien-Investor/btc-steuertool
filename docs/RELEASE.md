@@ -35,4 +35,4 @@ nächsten Tag ausliefern. Release-Notiz: keine eckigen Klammern (auch Kästchen/
 `make-release.sh` lädt die Prüffunktionen aus dem Tag. **Kein `-rN`-Release:** ein Electron-Wechsel geht nur mit einem regulären Release raus, für
 einen reinen Desktop-Neubau gibt es keinen geprüften Weg (Querfund Alien Pass v1.23 c-2).
 Restgrenzen (bewusst): Flatpak-BaseApp und Gradle-Distribution/-Abhängigkeiten nicht gepinnt
-(`~/.gradle`), `fonts.css` nur über `vendor.sha256`, `env.sh`/`ANDROID_HOME` ist Vertrauensanker. Trockenproben (Wegwerf-Klon, Netz gestubbt): siehe „Stand“ oben (`run-4/sperre`; bei neuer Version Pfad und Versionsnummer in einer Kopie umstellen).
+(`~/.gradle`), `fonts.css` nur über `vendor.sha256`, `env.sh`/`ANDROID_HOME` ist Vertrauensanker. Trockenproben (Wegwerf-Klon, Netz gestubbt): siehe „Stand“ oben (`run-5/sperre`; bei neuer Version Pfad und Versionsnummer in einer Kopie umstellen).
